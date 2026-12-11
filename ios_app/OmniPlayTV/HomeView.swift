@@ -366,8 +366,8 @@ struct HomeView: View {
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 12) {
                                     ForEach(store.watchlist) { w in
-                                        let st = StreamItem(id: w.id, name: w.name, categoryId: w.categoryId, ext: w.ext, iconUrl: w.iconUrl, kind: w.kind, num: "")
                                         Button {
+                                            let st = StreamItem(id: w.id, name: w.name, categoryId: w.categoryId, ext: w.ext, iconUrl: w.iconUrl, kind: w.kind, num: "")
                                             if w.kind == "vod" {
                                                 selectedVodGroup = GroupedItem(displayTitle: w.name, primary: st, variants: [st], kind: "vod")
                                             } else {
@@ -496,7 +496,7 @@ struct HomeView: View {
     private var headerBar: some View {
         HStack {
             Text("OmniPlay")
-                .font(.title2.black())
+                .font(.title2.weight(.black))
                 .foregroundStyle(.white)
             Text("TV")
                 .font(.caption.bold())
