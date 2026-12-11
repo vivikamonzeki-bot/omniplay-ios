@@ -51,9 +51,9 @@ jobs:
       - name: Boot iPhone Simulator & Capture Screenshot
         working-directory: ios_app
         run: |
-          SIM_UDID=$(xcrun simctl list devices available | grep -E "iPhone 15|iPhone 14|iPhone SE" | head -n 1 | grep -Eo "[0-9A-F-]{36}")
+          SIM_UDID=$(xcrun simctl list devices available iPhone | grep -Eo "[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}" | head -n 1)
           echo "Using Simulator: $SIM_UDID"
-          xcrun simctl boot "$SIM_UDID" || true
+          xcrun simctl bootstatus "$SIM_UDID" -b || true
           xcodebuild \
             -project OmniPlayTV.xcodeproj \
             -scheme OmniPlayTV \
