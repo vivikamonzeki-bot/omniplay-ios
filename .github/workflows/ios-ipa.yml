@@ -1,4 +1,4 @@
-name: Build iOS IPA (Unsigned for Sideloadly / AltStore)
+name: Build iOS IPA & Preview (Unsigned for Sideloadly / AltStore)
 
 on:
   workflow_dispatch:
@@ -8,11 +8,14 @@ on:
       - '.github/workflows/ios-ipa.yml'
 
 jobs:
-  build-ipa:
-    runs-on: macos-latest
+  build-and-preview:
+    runs-on: macos-13
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Select Xcode 15.2
+        run: sudo xcode-select -s /Applications/Xcode_15.2.app/Contents/Developer || true
 
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -21,7 +24,7 @@ jobs:
         working-directory: ios_app
         run: xcodegen generate
 
-      - name: Build Release App (Unsigned)
+      - name: Build Release IPA (Unsigned)
         working-directory: ios_app
         run: |
           xcodebuild \
@@ -32,12 +35,8 @@ jobs:
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_IDENTITY="" \
             clean build
-
-      - name: Package OmniPlayTV.ipa
-        working-directory: ios_app
-        run: |
           mkdir -p Payload
           cp -r build/Build/Products/Release-iphoneos/OmniPlayTV.app Payload/
           zip -r OmniPlayTV.ipa Payload
@@ -49,26 +48,12 @@ jobs:
           path: ios_app/OmniPlayTV.ipa
           retention-days: 30
 
-  simulator-preview:
-    runs-on: macos-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Install XcodeGen
-        run: brew install xcodegen
-
-      - name: Generate Xcode Project
-        working-directory: ios_app
-        run: xcodegen generate
-
-      - name: Boot iPhone Simulator & Build Preview
+      - name: Boot iPhone Simulator & Capture Screenshot
         working-directory: ios_app
         run: |
-          SIM_UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[56]|iPhone 14|iPhone SE" | head -n 1 | grep -Eo "[0-9A-F-]{36}")
+          SIM_UDID=$(xcrun simctl list devices available | grep -E "iPhone 15|iPhone 14|iPhone SE" | head -n 1 | grep -Eo "[0-9A-F-]{36}")
           echo "Using Simulator: $SIM_UDID"
           xcrun simctl boot "$SIM_UDID" || true
-          open -a Simulator
           xcodebuild \
             -project OmniPlayTV.xcodeproj \
             -scheme OmniPlayTV \
@@ -89,4 +74,3 @@ jobs:
           name: OmniPlayTV-iOS-Screenshots
           path: ios_app/preview_iphone.png
           retention-days: 30
-
