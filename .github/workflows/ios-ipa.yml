@@ -1,0 +1,51 @@
+name: Build iOS IPA (Unsigned for Sideloadly / AltStore)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'ios_app/**'
+      - '.github/workflows/ios-ipa.yml'
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        working-directory: ios_app
+        run: xcodegen generate
+
+      - name: Build Release App (Unsigned)
+        working-directory: ios_app
+        run: |
+          xcodebuild \
+            -project OmniPlayTV.xcodeproj \
+            -scheme OmniPlayTV \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            clean build
+
+      - name: Package OmniPlayTV.ipa
+        working-directory: ios_app
+        run: |
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/OmniPlayTV.app Payload/
+          zip -r OmniPlayTV.ipa Payload
+
+      - name: Upload OmniPlayTV.ipa Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OmniPlayTV-iOS-IPA
+          path: ios_app/OmniPlayTV.ipa
+          retention-days: 30
+

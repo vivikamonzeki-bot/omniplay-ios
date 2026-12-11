@@ -1,0 +1,35 @@
+name: OmniPlayTV
+options:
+  bundleIdPrefix: com.omniplay.tv
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    PRODUCT_NAME: OmniPlayTV
+    PRODUCT_BUNDLE_IDENTIFIER: com.omniplay.tv.ios
+    MARKETING_VERSION: "1.0.79"
+    CURRENT_PROJECT_VERSION: "80"
+    SWIFT_VERSION: "5.9"
+    TARGETED_DEVICE_FAMILY: "1,2"
+targets:
+  OmniPlayTV:
+    type: application
+    platform: iOS
+    sources:
+      - path: OmniPlayTV
+    info:
+      path: OmniPlayTV/Info.plist
+      properties:
+        CFBundleDisplayName: OmniPlay TV
+        CFBundleShortVersionString: "1.0.79"
+        CFBundleVersion: "80"
+        UILaunchScreen: {}
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIBackgroundModes:
+          - audio
+

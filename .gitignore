@@ -1,0 +1,11 @@
+*.apk
+*.ipa
+android_app/.gradle/
+android_app/app/build/
+android_app/build/
+uploads/
+logs/
+backups/
+vendor/
+node_modules/
+.DS_Store
