@@ -290,7 +290,7 @@ struct HomeView: View {
     // MARK: - Floating Left Rail
     private var leftRail: some View {
         ScrollView(showsIndicators: false) {
-            VStack(spacing: 8) {
+            VStack(spacing: 4) {
                 railButton(icon: "magnifyingglass", active: showSearch, color: .cyan) {
                     withAnimation { showSearch.toggle() }
                 }
@@ -307,22 +307,22 @@ struct HomeView: View {
                     showSettingsSheet = true
                 }
             }
-            .padding(.vertical, 12)
-            .padding(.horizontal, 6)
+            .padding(.vertical, 8)
+            .padding(.horizontal, 5)
         }
-        .frame(width: 50)
+        .frame(width: 46)
         .background(Color(red: 0.05, green: 0.08, blue: 0.14).opacity(0.9))
         .clipShape(Capsule())
         .overlay(Capsule().stroke(Color.white.opacity(0.14), lineWidth: 1))
-        .padding(.vertical, 12)
+        .padding(.vertical, 8)
     }
 
     private func railButton(icon: String, active: Bool, color: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
-                .font(.system(size: 16, weight: .bold))
+                .font(.system(size: 14, weight: .bold))
                 .foregroundStyle(active ? .white : Color.white.opacity(0.75))
-                .frame(width: 38, height: 38)
+                .frame(width: 32, height: 32)
                 .background(active ? color.opacity(0.85) : Color.clear)
                 .clipShape(Circle())
         }
@@ -423,9 +423,23 @@ struct HomeView: View {
                                 .clipShape(Capsule())
                         }
                         Button {
+                            verMaisTitle = row1Title
+                            verMaisItems = currentRow1Items
+                            showVerMais = true
+                        } label: {
+                            Text("Categorias")
+                                .font(.caption.bold())
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 7)
+                                .background(Color.black.opacity(0.55))
+                                .foregroundStyle(.white)
+                                .clipShape(Capsule())
+                                .overlay(Capsule().stroke(Color.cyan.opacity(0.45), lineWidth: 1))
+                        }
+                        Button {
                             currentTab = "favorites"
                         } label: {
-                            Text("★  Favoritos")
+                            Text("★  Favoritar")
                                 .font(.caption.bold())
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 7)
@@ -433,6 +447,18 @@ struct HomeView: View {
                                 .foregroundStyle(.yellow)
                                 .clipShape(Capsule())
                                 .overlay(Capsule().stroke(Color.yellow.opacity(0.5), lineWidth: 1))
+                        }
+                        Button {
+                            currentTab = "games"
+                        } label: {
+                            Text("📅  Guia")
+                                .font(.caption.bold())
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 7)
+                                .background(Color.black.opacity(0.55))
+                                .foregroundStyle(.white)
+                                .clipShape(Capsule())
+                                .overlay(Capsule().stroke(Color.cyan.opacity(0.45), lineWidth: 1))
                         }
                         Button {
                             showRandomSheet = true
