@@ -3,33 +3,39 @@ import SwiftUI
 struct HomeView: View {
     @StateObject private var store = PlaybackStore.shared
 
-    @State private var liveCategories: [CategoryItem] = []
-    @State private var vodCategories: [CategoryItem] = []
-    @State private var seriesCategories: [CategoryItem] = []
     @State private var liveItems: [StreamItem] = []
     @State private var vodItems: [StreamItem] = []
     @State private var seriesItems: [StreamItem] = []
+    @State private var cachedLiveGroups: [GroupedItem] = []
+    @State private var cachedVodGroups: [GroupedItem] = []
+    @State private var cachedSeriesGroups: [GroupedItem] = []
+
     @State private var gamesMatches: [GameMatchItem] = []
+    @State private var selectedLeague: String = "Todos"
     @State private var profiles: [CloudProfile] = []
     @State private var notices: [NoticeItem] = []
     @State private var isLoadingCatalog = true
 
+    @State private var currentTab: String = "live" // "live", "games", "vod", "series", "continue", "favorites"
+    @State private var showSearch = false
     @State private var searchText = ""
-    @State private var selectedTab = 0
     @State private var playerPayload: PlayerLaunchPayload?
 
-    // Detail & Modal states
+    // Modals
     @State private var selectedVodGroup: GroupedItem?
     @State private var selectedSeriesItem: StreamItem?
     @State private var seriesEpisodes: [EpisodeItem] = []
     @State private var selectedLiveGroup: GroupedItem?
+    @State private var verMaisTitle: String = ""
+    @State private var verMaisItems: [GroupedItem] = []
+    @State private var showVerMais = false
+
+    @State private var showSettingsSheet = false
     @State private var showProfilesSheet = false
     @State private var showNoticesSheet = false
     @State private var showReferralSheet = false
     @State private var showSpeedtestSheet = false
     @State private var showRandomSheet = false
-    @State private var showPinPrompt = false
-    @State private var pinInput = ""
     @State private var speedResultText = ""
     @State private var isTestingSpeed = false
     @State private var referralInfo: ReferralInfo?
@@ -37,30 +43,95 @@ struct HomeView: View {
     var isKids: Bool { store.activeProfile.isKids }
 
     var body: some View {
-        TabView(selection: $selectedTab) {
-            homeTab
-                .tabItem { Label("Início", systemImage: "house.fill") }
-                .tag(0)
+        ZStack {
+            // LAYER 0: Fundo idêntico ao Android (ou Estádio / Mundo Kids)
+            backdropLayer
 
-            liveTab
-                .tabItem { Label("Ao Vivo", systemImage: "tv.fill") }
-                .tag(1)
+            // LAYER 1: Joca Mascote à direita (igual Android)
+            if currentTab != "games" && !isKids {
+                VStack {
+                    HStack {
+                        Spacer()
+                        Image("joca_mascote")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(height: 230)
+                            .shadow(color: Color.red.opacity(0.4), radius: 22)
+                            .padding(.trailing, 34)
+                            .padding(.top, 20)
+                    }
+                    Spacer()
+                }
+                .allowsHitTesting(false)
+            }
 
-            gamesTab
-                .tabItem { Label("Jogos", systemImage: "sportscourt.fill") }
-                .tag(2)
+            // LAYER 2: Conteúdo Principal (ou Tela de Jogos)
+            if currentTab == "games" {
+                gamesStageView
+                    .padding(.leading, 72)
+            } else {
+                mainStageView
+                    .padding(.leading, 72)
+            }
 
-            vodSeriesTab
-                .tabItem { Label("Catálogo", systemImage: "film.fill") }
-                .tag(3)
+            // LAYER 3: Rail Lateral Flutuante Esquerdo (idêntico ao Android)
+            HStack {
+                leftRail
+                Spacer()
+            }
+            .padding(.leading, 10)
 
-            settingsTab
-                .tabItem { Label("Mais", systemImage: "gearshape.fill") }
-                .tag(4)
+            // LAYER 4: Barra Superior Direita + Busca
+            VStack {
+                HStack(spacing: 8) {
+                    if showSearch {
+                        searchBarView
+                            .padding(.leading, 74)
+                    } else {
+                        Spacer()
+                        topClusterBar
+                    }
+                }
+                .padding(.top, 10)
+                .padding(.trailing, 14)
+                Spacer()
+            }
+
+            // Loading Pill do Joca
+            if isLoadingCatalog {
+                VStack {
+                    Spacer()
+                    HStack {
+                        Spacer()
+                        HStack(spacing: 10) {
+                            Image("joca_syncing_catalog")
+                                .resizable()
+                                .scaledToFill()
+                                .frame(width: 68, height: 38)
+                                .clipShape(RoundedRectangle(cornerRadius: 8))
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack(spacing: 6) {
+                                    ProgressView().scaleEffect(0.7).tint(.cyan)
+                                    Text("Joca atualizando catálogo...")
+                                        .font(.caption.bold())
+                                        .foregroundStyle(.white)
+                                }
+                                Text("Canais, Filmes 4K & Séries")
+                                    .font(.caption2)
+                                    .foregroundStyle(.cyan)
+                            }
+                        }
+                        .padding(10)
+                        .background(Color(red: 0.04, green: 0.07, blue: 0.13).opacity(0.95))
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.cyan.opacity(0.5), lineWidth: 1))
+                        .padding(16)
+                    }
+                }
+            }
         }
-        .tint(.red)
         .task {
-            await loadAllData()
+            await loadAllData(force: false)
         }
         .fullScreenCover(item: $playerPayload) { payload in
             PlayerView(payload: payload)
@@ -124,25 +195,46 @@ struct HomeView: View {
                 )
             }
         }
-        .sheet(isPresented: $showNoticesSheet) {
-            NoticesSheet(notices: notices)
-        }
-        .sheet(isPresented: $showReferralSheet) {
-            ReferralSheet(info: referralInfo)
-        }
-        .sheet(isPresented: $showSpeedtestSheet) {
-            SpeedtestSheet(isTesting: $isTestingSpeed, resultText: $speedResultText) {
-                runSpeedtestNow()
+        .sheet(isPresented: $showVerMais) {
+            VerMaisGridSheet(title: verMaisTitle, items: verMaisItems) { g in
+                showVerMais = false
+                handleGroupClick(g)
             }
         }
-        .sheet(isPresented: $showRandomSheet) {
-            RandomPickerSheet(vod: groupedVod, series: groupedSeries) { picked in
-                showRandomSheet = false
-                if picked.kind == "vod" {
-                    selectedVodGroup = picked
-                } else {
-                    openSeries(picked.primary)
+        .sheet(isPresented: $showSettingsSheet) {
+            SettingsSheet(
+                liveCount: liveItems.count,
+                vodCount: vodItems.count,
+                seriesCount: seriesItems.count,
+                onSpeedtest: {
+                    showSettingsSheet = false
+                    showSpeedtestSheet = true
+                    runSpeedtestNow()
+                },
+                onReferral: {
+                    showSettingsSheet = false
+                    showReferralSheet = true
+                    Task { referralInfo = await ApiService.shared.fetchReferral(username: store.username) }
+                },
+                onNotices: {
+                    showSettingsSheet = false
+                    showNoticesSheet = true
+                },
+                onLogout: {
+                    showSettingsSheet = false
+                    store.logout()
                 }
+            )
+        }
+        .sheet(isPresented: $showNoticesSheet) { NoticesSheet(notices: notices) }
+        .sheet(isPresented: $showReferralSheet) { ReferralSheet(info: referralInfo) }
+        .sheet(isPresented: $showSpeedtestSheet) {
+            SpeedtestSheet(isTesting: $isTestingSpeed, resultText: $speedResultText) { runSpeedtestNow() }
+        }
+        .sheet(isPresented: $showRandomSheet) {
+            RandomPickerSheet(vod: cachedVodGroups, series: cachedSeriesGroups) { picked in
+                showRandomSheet = false
+                handleGroupClick(picked)
             }
         }
         .sheet(isPresented: $showProfilesSheet) {
@@ -153,503 +245,436 @@ struct HomeView: View {
         }
     }
 
-    // MARK: - Tab 0: Início
-    private var homeTab: some View {
-        NavigationStack {
-            ZStack {
-                backdropView
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
-                        headerBar
-                        heroCard
-
-                        if !store.continueList.isEmpty {
-                            sectionTitle("Continue de Onde Parou")
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 12) {
-                                    ForEach(store.continueList) { c in
-                                        Button {
-                                            playerPayload = PlayerLaunchPayload(
-                                                title: c.kind == "series" && !c.seriesName.isEmpty ? c.seriesName : c.title,
-                                                streamId: c.id,
-                                                kind: c.kind,
-                                                iconUrl: c.iconUrl,
-                                                url: c.streamUrl,
-                                                fallbackUrl: "",
-                                                isLive: false,
-                                                resumeSec: c.positionSec,
-                                                seriesName: c.seriesName,
-                                                variants: [],
-                                                episodes: [],
-                                                episodeIndex: -1
-                                            )
-                                        } label: {
-                                            PosterCard(
-                                                title: c.kind == "series" && !c.seriesName.isEmpty ? c.seriesName : c.title,
-                                                iconUrl: c.iconUrl,
-                                                badge: "\(Int(c.positionSec / 60))m"
-                                            )
-                                        }
-                                    }
-                                }
-                                .padding(.horizontal, 16)
-                            }
-                        }
-
-                        if !groupedLive.isEmpty {
-                            sectionTitle("Canais Ao Vivo em Destaque")
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 12) {
-                                    ForEach(groupedLive.prefix(20)) { g in
-                                        Button { openLiveGroup(g) } label: {
-                                            LiveCard(
-                                                title: g.displayTitle,
-                                                iconUrl: g.primary.iconUrl,
-                                                signals: g.variants.count,
-                                                isPinned: store.isPinned(g.primary.id)
-                                            )
-                                        }
-                                    }
-                                }
-                                .padding(.horizontal, 16)
-                            }
-                        }
-
-                        if !groupedVod.isEmpty {
-                            sectionTitle("Filmes 4K & Lançamentos")
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 12) {
-                                    ForEach(groupedVod.prefix(20)) { g in
-                                        Button { selectedVodGroup = g } label: {
-                                            PosterCard(title: g.displayTitle, iconUrl: g.primary.iconUrl, badge: g.variants.count > 1 ? "\(g.variants.count)v" : nil)
-                                        }
-                                    }
-                                }
-                                .padding(.horizontal, 16)
-                            }
-                        }
-                    }
-                    .padding(.bottom, 30)
-                }
-            }
-            .navigationBarHidden(true)
-        }
-    }
-
-    // MARK: - Tab 1: Ao Vivo
-    private var liveTab: some View {
-        NavigationStack {
-            ZStack {
-                backdropView
-                List {
-                    ForEach(filteredLive) { g in
-                        Button {
-                            openLiveGroup(g)
-                        } label: {
-                            HStack(spacing: 12) {
-                                AsyncImage(url: URL(string: g.primary.iconUrl)) { img in
-                                    img.resizable().scaledToFit()
-                                } placeholder: {
-                                    Image(systemName: "tv").foregroundStyle(.cyan)
-                                }
-                                .frame(width: 48, height: 34)
-                                .background(Color.white.opacity(0.06))
-                                .clipShape(RoundedRectangle(cornerRadius: 8))
-
-                                VStack(alignment: .leading, spacing: 2) {
-                                    HStack(spacing: 6) {
-                                        if store.isPinned(g.primary.id) {
-                                            Text("📌").font(.caption)
-                                        }
-                                        Text(g.displayTitle)
-                                            .font(.subheadline.bold())
-                                            .foregroundStyle(.white)
-                                    }
-                                    Text(g.variants.count > 1 ? "\(g.variants.count) canais/sinais" : "Ao Vivo")
-                                        .font(.caption)
-                                        .foregroundStyle(.gray)
-                                }
-                                Spacer()
-                                Image(systemName: "play.circle.fill")
-                                    .foregroundStyle(.red)
-                                    .font(.title3)
-                            }
-                        }
-                        .listRowBackground(Color.white.opacity(0.05))
-                        .contextMenu {
-                            Button(store.isPinned(g.primary.id) ? "Desafixar do Topo" : "Fixar no Topo (Top 5)") {
-                                _ = store.togglePinChannel(g.primary.id)
-                            }
-                            Button(store.isFavorite(id: g.primary.id, kind: "live") ? "Remover Favorito" : "Favoritar") {
-                                store.toggleFavorite(FavoriteItem(id: g.primary.id, name: g.displayTitle, categoryId: g.primary.categoryId, ext: g.primary.ext, iconUrl: g.primary.iconUrl, kind: "live"))
-                            }
-                        }
-                    }
-                }
-                .scrollContentBackground(.hidden)
-                .searchable(text: $searchText, prompt: "Buscar canal...")
-            }
-            .navigationTitle("TV Ao Vivo")
-        }
-    }
-
-    // MARK: - Tab 2: Jogos de Hoje
-    private var gamesTab: some View {
-        NavigationStack {
-            ZStack {
+    // MARK: - Backdrop Layer
+    private var backdropLayer: some View {
+        Group {
+            if currentTab == "games" {
                 Image("joca_stadium_freekick")
                     .resizable()
                     .scaledToFill()
                     .ignoresSafeArea()
-                    .overlay(Color.black.opacity(0.65))
-
-                ScrollView {
-                    VStack(spacing: 12) {
-                        if gamesMatches.isEmpty {
-                            Text("Nenhum jogo carregado no momento.")
-                                .foregroundStyle(.gray)
-                                .padding(.top, 60)
-                        } else {
-                            ForEach(gamesMatches) { m in
-                                Button {
-                                    playSportsMatch(m)
-                                } label: {
-                                    VStack(alignment: .leading, spacing: 6) {
-                                        HStack {
-                                            Text(m.league)
-                                                .font(.caption.bold())
-                                                .foregroundStyle(.green)
-                                            Spacer()
-                                            Text(m.timeLabel)
-                                                .font(.caption.bold())
-                                                .foregroundStyle(.cyan)
-                                        }
-                                        HStack {
-                                            Text(m.teamHome)
-                                                .font(.subheadline.bold())
-                                                .foregroundStyle(.white)
-                                                .frame(maxWidth: .infinity, alignment: .trailing)
-                                            Text("\(m.scoreHome.isEmpty ? "-" : m.scoreHome) x \(m.scoreAway.isEmpty ? "-" : m.scoreAway)")
-                                                .font(.headline.bold())
-                                                .foregroundStyle(.yellow)
-                                                .padding(.horizontal, 10)
-                                            Text(m.teamAway)
-                                                .font(.subheadline.bold())
-                                                .foregroundStyle(.white)
-                                                .frame(maxWidth: .infinity, alignment: .leading)
-                                        }
-                                    }
-                                    .padding(14)
-                                    .background(Color.black.opacity(0.7))
-                                    .clipShape(RoundedRectangle(cornerRadius: 14))
-                                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.green.opacity(0.45), lineWidth: 1))
-                                }
-                            }
-                        }
-                    }
-                    .padding(16)
-                }
-            }
-            .navigationTitle("Jogos de Hoje")
-        }
-    }
-
-    // MARK: - Tab 3: Catálogo (Filmes, Séries, Favoritos, Mais Tarde)
-    private var vodSeriesTab: some View {
-        NavigationStack {
-            ZStack {
-                backdropView
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
-                        if !store.watchlist.isEmpty {
-                            sectionTitle("📌 Assistir Mais Tarde")
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 12) {
-                                    ForEach(store.watchlist) { w in
-                                        Button {
-                                            let st = StreamItem(id: w.id, name: w.name, categoryId: w.categoryId, ext: w.ext, iconUrl: w.iconUrl, kind: w.kind, num: "")
-                                            if w.kind == "vod" {
-                                                selectedVodGroup = GroupedItem(displayTitle: w.name, primary: st, variants: [st], kind: "vod")
-                                            } else {
-                                                openSeries(st)
-                                            }
-                                        } label: {
-                                            PosterCard(title: w.name, iconUrl: w.iconUrl, badge: "📌")
-                                        }
-                                    }
-                                }
-                                .padding(.horizontal, 16)
-                            }
-                        }
-
-                        sectionTitle("🎬 Filmes (\(vodItems.count))")
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 12)], spacing: 14) {
-                            ForEach(filteredVod.prefix(60)) { g in
-                                Button { selectedVodGroup = g } label: {
-                                    PosterCard(title: g.displayTitle, iconUrl: g.primary.iconUrl, badge: g.variants.count > 1 ? "\(g.variants.count)v" : nil)
-                                }
-                            }
-                        }
-                        .padding(.horizontal, 16)
-
-                        sectionTitle("🎞️ Séries (\(seriesItems.count))")
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 12)], spacing: 14) {
-                            ForEach(filteredSeries.prefix(60)) { g in
-                                Button { openSeries(g.primary) } label: {
-                                    PosterCard(title: g.displayTitle, iconUrl: g.primary.iconUrl, badge: nil)
-                                }
-                            }
-                        }
-                        .padding(.horizontal, 16)
-                    }
-                    .padding(.vertical, 16)
-                }
-                .searchable(text: $searchText, prompt: "Buscar filmes ou séries...")
-            }
-            .navigationTitle("Filmes & Séries")
-        }
-    }
-
-    // MARK: - Tab 4: Mais & Configurações
-    private var settingsTab: some View {
-        NavigationStack {
-            ZStack {
-                backdropView
-                List {
-                    Section("Resumo do Catálogo") {
-                        HStack {
-                            Text("📺 \(liveItems.count) Canais")
-                            Spacer()
-                            Text("🎬 \(vodItems.count) Filmes")
-                            Spacer()
-                            Text("🎞️ \(seriesItems.count) Séries")
-                        }
-                        .font(.caption.bold())
-                        .foregroundStyle(.cyan)
-                    }
-
-                    Section("Conta & Perfis") {
-                        Button("👤 Perfil: \(store.activeProfile.name)\(isKids ? " (Kids)" : "")") {
-                            showProfilesSheet = true
-                        }
-                        if !store.vencimento.isEmpty {
-                            Text("📅 Vencimento: \(store.vencimento)")
-                        }
-                        if let url = URL(string: store.renewUrl), !store.renewUrl.isEmpty {
-                            Link("💳 Renovar Assinatura via PIX", destination: url)
-                                .foregroundStyle(.green)
-                        }
-                        Button("🎁 Indique e Ganhe (+3 dias bônus)") {
-                            showReferralSheet = true
-                            Task { referralInfo = await ApiService.shared.fetchReferral(username: store.username) }
-                        }
-                    }
-
-                    Section("Ferramentas & Economia") {
-                        Toggle("📶 Economia de Dados no 4G/5G", isOn: Binding(
-                            get: { store.dataSaver4G },
-                            set: { store.setDataSaver($0) }
-                        ))
-                        Button("🚀 Teste de Velocidade (Mbps)") {
-                            showSpeedtestSheet = true
-                            runSpeedtestNow()
-                        }
-                        Button("🔔 Avisos do Sistema (\(notices.count))") {
-                            showNoticesSheet = true
-                        }
-                        Button("🎲 Surpreenda-me (Sorteio do Joca)") {
-                            showRandomSheet = true
-                        }
-                    }
-
-                    Section {
-                        Button("Sair da Conta", role: .destructive) {
-                            store.logout()
-                        }
-                    }
-                }
-                .scrollContentBackground(.hidden)
-            }
-            .navigationTitle("Configurações")
-        }
-    }
-
-    // MARK: - Helpers & UI Components
-    private var backdropView: some View {
-        Group {
-            if isKids {
+                    .overlay(Color(red: 0.02, green: 0.04, blue: 0.06).opacity(0.55))
+            } else if isKids {
                 Image("joca_kids_world")
                     .resizable()
                     .scaledToFill()
                     .ignoresSafeArea()
-                    .overlay(Color.black.opacity(0.45))
+                    .overlay(
+                        LinearGradient(
+                            colors: [Color(red: 0.02, green: 0.04, blue: 0.08).opacity(0.75), Color.black.opacity(0.35)],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
             } else {
                 Image("hero_bg")
                     .resizable()
                     .scaledToFill()
                     .ignoresSafeArea()
-                    .overlay(Color(red: 0.02, green: 0.03, blue: 0.06).opacity(0.78))
+                    .overlay(
+                        LinearGradient(
+                            colors: [Color(red: 0.02, green: 0.03, blue: 0.06).opacity(0.92), Color(red: 0.02, green: 0.03, blue: 0.06).opacity(0.45)],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
             }
         }
     }
 
-    private var headerBar: some View {
-        HStack {
-            Text("OmniPlay")
-                .font(.title2.weight(.black))
+    // MARK: - Floating Left Rail
+    private var leftRail: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: 8) {
+                railButton(icon: "magnifyingglass", active: showSearch, color: .cyan) {
+                    withAnimation { showSearch.toggle() }
+                }
+                railButton(icon: "tv", active: currentTab == "live", color: .red) { currentTab = "live" }
+                railButton(icon: "sportscourt", active: currentTab == "games", color: .green) { currentTab = "games" }
+                railButton(icon: "film", active: currentTab == "vod", color: .cyan) { currentTab = "vod" }
+                railButton(icon: "play.rectangle.on.rectangle", active: currentTab == "series", color: .purple) { currentTab = "series" }
+                railButton(icon: "clock.arrow.circlepath", active: currentTab == "continue", color: .orange) { currentTab = "continue" }
+                railButton(icon: "star.fill", active: currentTab == "favorites", color: .yellow) { currentTab = "favorites" }
+                railButton(icon: "arrow.clockwise", active: false, color: .cyan) {
+                    Task { await loadAllData(force: true) }
+                }
+                railButton(icon: "gearshape.fill", active: false, color: .gray) {
+                    showSettingsSheet = true
+                }
+            }
+            .padding(.vertical, 12)
+            .padding(.horizontal, 6)
+        }
+        .frame(width: 50)
+        .background(Color(red: 0.05, green: 0.08, blue: 0.14).opacity(0.9))
+        .clipShape(Capsule())
+        .overlay(Capsule().stroke(Color.white.opacity(0.14), lineWidth: 1))
+        .padding(.vertical, 12)
+    }
+
+    private func railButton(icon: String, active: Bool, color: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 16, weight: .bold))
+                .foregroundStyle(active ? .white : Color.white.opacity(0.75))
+                .frame(width: 38, height: 38)
+                .background(active ? color.opacity(0.85) : Color.clear)
+                .clipShape(Circle())
+        }
+    }
+
+    // MARK: - Top Right Cluster
+    private var topClusterBar: some View {
+        HStack(spacing: 6) {
+            Text("OmniPlay TV")
+                .font(.caption2.bold())
                 .foregroundStyle(.white)
-            Text("TV")
-                .font(.caption.bold())
-                .foregroundStyle(.red)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
-                .background(Color.red.opacity(0.2))
-                .clipShape(Capsule())
-            Spacer()
+            if !store.vencimento.isEmpty {
+                Text("• Vence \(store.vencimento)")
+                    .font(.caption2)
+                    .foregroundStyle(.gray)
+            }
+            if let url = URL(string: store.renewUrl), !store.renewUrl.isEmpty {
+                Link("RENOVAR", destination: url)
+                    .font(.caption2.bold())
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Color.green)
+                    .foregroundStyle(.white)
+                    .clipShape(Capsule())
+            }
             Button { showNoticesSheet = true } label: {
-                Image(systemName: "bell.fill")
-                    .foregroundStyle(.yellow)
-                    .padding(8)
-                    .background(Color.white.opacity(0.08))
-                    .clipShape(Circle())
+                Text("🔔").font(.caption)
             }
             Button { showProfilesSheet = true } label: {
                 Text(isKids ? "🧸 Kids" : "👤 \(store.activeProfile.name)")
-                    .font(.caption.bold())
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(Color.purple.opacity(0.28))
+                    .font(.caption2.bold())
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Color.purple.opacity(0.45))
                     .foregroundStyle(.white)
                     .clipShape(Capsule())
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 10)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(Color(red: 0.05, green: 0.08, blue: 0.14).opacity(0.88))
+        .clipShape(Capsule())
+        .overlay(Capsule().stroke(Color.cyan.opacity(0.35), lineWidth: 1))
     }
 
-    private var heroCard: some View {
-        ZStack(alignment: .bottomLeading) {
-            if !isKids {
-                HStack {
-                    Spacer()
-                    Image("joca_mascote")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(height: 150)
+    private var searchBarView: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.cyan)
+            TextField("Buscar canal, filme ou série...", text: $searchText)
+                .font(.subheadline)
+                .foregroundStyle(.white)
+            Button {
+                searchText = ""
+                withAnimation { showSearch = false }
+            } label: {
+                Image(systemName: "xmark.circle.fill").foregroundStyle(.gray)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .background(Color(red: 0.05, green: 0.08, blue: 0.14).opacity(0.95))
+        .clipShape(Capsule())
+        .overlay(Capsule().stroke(Color.cyan.opacity(0.5), lineWidth: 1))
+    }
+
+    // MARK: - Main Stage (Hero + 2 Carousels)
+    private var mainStageView: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 10) {
+                // Hero Section (compact like Android)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 6) {
+                        Text("OmniPlay")
+                            .font(.system(size: 26, weight: .black))
+                            .foregroundStyle(.white)
+                        Text("TV")
+                            .font(.caption.bold())
+                            .foregroundStyle(.red)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(Color.red.opacity(0.2))
+                            .clipShape(Capsule())
+                    }
+                    Text(isKids ? "🌈 Mundo Kids do Joca" : "Canais ao vivo, Filmes 4K e Séries com o Joca")
+                        .font(.caption)
+                        .foregroundStyle(.gray)
+
+                    HStack(spacing: 8) {
+                        Button {
+                            if let first = currentRow1Items.first { handleGroupClick(first) }
+                        } label: {
+                            Text("▶  Assistir Agora")
+                                .font(.caption.bold())
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 7)
+                                .background(Color.red)
+                                .foregroundStyle(.white)
+                                .clipShape(Capsule())
+                        }
+                        Button {
+                            currentTab = "favorites"
+                        } label: {
+                            Text("★  Favoritos")
+                                .font(.caption.bold())
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 7)
+                                .background(Color.black.opacity(0.55))
+                                .foregroundStyle(.yellow)
+                                .clipShape(Capsule())
+                                .overlay(Capsule().stroke(Color.yellow.opacity(0.5), lineWidth: 1))
+                        }
+                        Button {
+                            showRandomSheet = true
+                        } label: {
+                            Text("🎲  Surpreenda-me")
+                                .font(.caption.bold())
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 7)
+                                .background(Color.black.opacity(0.55))
+                                .foregroundStyle(.white)
+                                .clipShape(Capsule())
+                                .overlay(Capsule().stroke(Color.purple.opacity(0.6), lineWidth: 1))
+                        }
+                    }
+                }
+                .padding(.top, 38)
+
+                // Row 1
+                carouselSection(
+                    title: row1Title,
+                    items: currentRow1Items,
+                    isPoster: (currentTab != "live")
+                )
+
+                // Row 2
+                if !currentRow2Items.isEmpty {
+                    carouselSection(
+                        title: row2Title,
+                        items: currentRow2Items,
+                        isPoster: true
+                    )
                 }
             }
-            VStack(alignment: .leading, spacing: 8) {
-                Text(isKids ? "🌈 Mundo Kids do Joca" : "Canais Ao Vivo, Filmes 4K & Séries")
-                    .font(.headline.bold())
-                    .foregroundStyle(.white)
-                HStack(spacing: 10) {
-                    Button("🎲 Surpreenda-me") {
-                        showRandomSheet = true
-                    }
-                    .font(.caption.bold())
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .background(Color.purple)
-                    .foregroundStyle(.white)
-                    .clipShape(Capsule())
+            .padding(.trailing, 16)
+            .padding(.bottom, 18)
+        }
+    }
 
-                    Button("📺 Ao Vivo") {
-                        selectedTab = 1
+    private func carouselSection(title: String, items: [GroupedItem], isPoster: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(title)
+                    .font(.subheadline.bold())
+                    .foregroundStyle(.white)
+                Spacer()
+                if !items.isEmpty {
+                    Button("Ver mais ›") {
+                        verMaisTitle = title
+                        verMaisItems = items
+                        showVerMais = true
                     }
                     .font(.caption.bold())
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .background(Color.red)
-                    .foregroundStyle(.white)
-                    .clipShape(Capsule())
+                    .foregroundStyle(.cyan)
                 }
             }
-            .padding(16)
-        }
-        .frame(height: 156)
-        .background(Color.white.opacity(0.06))
-        .clipShape(RoundedRectangle(cornerRadius: 18))
-        .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.cyan.opacity(0.35), lineWidth: 1))
-        .padding(.horizontal, 16)
-    }
 
-    private func sectionTitle(_ title: String) -> some View {
-        Text(title)
-            .font(.headline.bold())
-            .foregroundStyle(.white)
-            .padding(.horizontal, 16)
-    }
-
-    private var groupedLive: [GroupedItem] {
-        let pinned = Set(store.pinnedChannels)
-        var map: [String: [StreamItem]] = [:]
-        var order: [String] = []
-        for item in liveItems {
-            let clean = normalizeLive(item.name)
-            let key = clean.lowercased()
-            if map[key] == nil { order.append(key) }
-            map[key, default: []].append(item)
-        }
-        let grouped = order.compactMap { key -> GroupedItem? in
-            guard let list = map[key], let first = list.first else { return nil }
-            return GroupedItem(displayTitle: normalizeLive(first.name), primary: first, variants: list, kind: "live")
-        }
-        return grouped.sorted { a, b in
-            let aPin = pinned.contains(a.primary.id)
-            let bPin = pinned.contains(b.primary.id)
-            if aPin != bPin { return aPin }
-            return false
-        }
-    }
-
-    private var groupedVod: [GroupedItem] {
-        var map: [String: [StreamItem]] = [:]
-        var order: [String] = []
-        for item in vodItems {
-            let clean = normalizeVod(item.name)
-            let key = clean.lowercased()
-            if map[key] == nil { order.append(key) }
-            map[key, default: []].append(item)
-        }
-        return order.compactMap { key -> GroupedItem? in
-            guard let list = map[key], let first = list.first else { return nil }
-            return GroupedItem(displayTitle: normalizeVod(first.name), primary: first, variants: list, kind: "vod")
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: 10) {
+                    ForEach(items.prefix(25)) { g in
+                        Button {
+                            handleGroupClick(g)
+                        } label: {
+                            if isPoster {
+                                PosterCard(title: g.displayTitle, iconUrl: g.primary.iconUrl, badge: g.variants.count > 1 ? "\(g.variants.count)v" : nil)
+                            } else {
+                                LiveCard(
+                                    title: g.displayTitle,
+                                    iconUrl: g.primary.iconUrl,
+                                    signals: g.variants.count,
+                                    isPinned: store.isPinned(g.primary.id)
+                                )
+                            }
+                        }
+                        .contextMenu {
+                            if g.kind == "live" {
+                                Button(store.isPinned(g.primary.id) ? "Desafixar do Topo" : "Fixar no Topo (Top 5)") {
+                                    _ = store.togglePinChannel(g.primary.id)
+                                    recomputeLiveOrder()
+                                }
+                            }
+                            if g.kind == "live" || g.kind == "vod" || g.kind == "series" {
+                                Button(store.isFavorite(id: g.primary.id, kind: g.kind) ? "Remover Favorito" : "Favoritar") {
+                                    store.toggleFavorite(FavoriteItem(id: g.primary.id, name: g.displayTitle, categoryId: g.primary.categoryId, ext: g.primary.ext, iconUrl: g.primary.iconUrl, kind: g.kind))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
-    private var groupedSeries: [GroupedItem] {
-        seriesItems.map { GroupedItem(displayTitle: $0.name, primary: $0, variants: [$0], kind: "series") }
+    // MARK: - Jogos de Hoje Stage (Estádio + Ligas à Esquerda + Partidas à Direita)
+    private var gamesStageView: some View {
+        HStack(spacing: 12) {
+            // Ligas à esquerda
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 6) {
+                    let leagues = ["Todos"] + Array(Set(gamesMatches.map { $0.league })).sorted()
+                    ForEach(leagues, id: \.self) { lg in
+                        Button {
+                            selectedLeague = lg
+                        } label: {
+                            Text(lg)
+                                .font(.caption.bold())
+                                .foregroundStyle(.white)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .background(selectedLeague == lg ? Color.green.opacity(0.6) : Color.black.opacity(0.55))
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                                .overlay(RoundedRectangle(cornerRadius: 10).stroke(selectedLeague == lg ? Color.green : Color.white.opacity(0.15), lineWidth: 1))
+                        }
+                    }
+                }
+            }
+            .frame(width: 170)
+
+            // Partidas à direita
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 8) {
+                    let filtered = selectedLeague == "Todos" ? gamesMatches : gamesMatches.filter { $0.league == selectedLeague }
+                    if filtered.isEmpty {
+                        Text("Nenhum jogo encontrado.").foregroundStyle(.gray).padding(.top, 40)
+                    } else {
+                        ForEach(filtered) { m in
+                            Button {
+                                playSportsMatch(m)
+                            } label: {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(m.league).font(.caption2.bold()).foregroundStyle(.green)
+                                        Text(m.timeLabel).font(.caption2).foregroundStyle(.cyan)
+                                    }
+                                    .frame(width: 110, alignment: .leading)
+
+                                    Spacer()
+                                    Text(m.teamHome).font(.caption.bold()).foregroundStyle(.white)
+                                    Text("\(m.scoreHome.isEmpty ? "-" : m.scoreHome) x \(m.scoreAway.isEmpty ? "-" : m.scoreAway)")
+                                        .font(.subheadline.bold())
+                                        .foregroundStyle(.yellow)
+                                        .padding(.horizontal, 8)
+                                    Text(m.teamAway).font(.caption.bold()).foregroundStyle(.white)
+                                    Spacer()
+                                }
+                                .padding(10)
+                                .background(Color.black.opacity(0.65))
+                                .clipShape(RoundedRectangle(cornerRadius: 12))
+                                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.green.opacity(0.4), lineWidth: 1))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .padding(.top, 44)
+        .padding(.trailing, 16)
+        .padding(.bottom, 12)
     }
 
-    private var filteredLive: [GroupedItem] {
-        if searchText.isEmpty { return groupedLive }
-        return groupedLive.filter { $0.displayTitle.localizedCaseInsensitiveContains(searchText) }
+    // MARK: - Computed Lightweight Lists
+    private var row1Title: String {
+        switch currentTab {
+        case "vod": return "Filmes em Destaque"
+        case "series": return "Séries Mais Assistidas"
+        case "continue": return "Continue de Onde Parou"
+        case "favorites": return "Meus Favoritos"
+        default: return "Canais Ao Vivo em Destaque"
+        }
     }
 
-    private var filteredVod: [GroupedItem] {
-        if searchText.isEmpty { return groupedVod }
-        return groupedVod.filter { $0.displayTitle.localizedCaseInsensitiveContains(searchText) }
+    private var row2Title: String {
+        switch currentTab {
+        case "favorites": return "📌 Assistir Mais Tarde"
+        case "vod": return "Mais Filmes 4K"
+        case "series": return "Mais Séries"
+        default: return "Filmes & Séries 4K"
+        }
     }
 
-    private var filteredSeries: [GroupedItem] {
-        if searchText.isEmpty { return groupedSeries }
-        return groupedSeries.filter { $0.displayTitle.localizedCaseInsensitiveContains(searchText) }
+    private var currentRow1Items: [GroupedItem] {
+        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let base: [GroupedItem]
+        switch currentTab {
+        case "vod": base = cachedVodGroups
+        case "series": base = cachedSeriesGroups
+        case "continue":
+            base = store.continueList.map { c in
+                let name = (c.kind == "series" && !c.seriesName.isEmpty) ? c.seriesName : c.title
+                let st = StreamItem(id: c.id, name: name, categoryId: "continue", ext: "mp4", iconUrl: c.iconUrl, kind: c.kind, num: "")
+                return GroupedItem(displayTitle: "\(name) • \(Int(c.positionSec / 60))m", primary: st, variants: [st], kind: "continue_\(c.kind)")
+            }
+        case "favorites":
+            base = store.favorites.map { f in
+                let st = StreamItem(id: f.id, name: f.name, categoryId: f.categoryId, ext: f.ext, iconUrl: f.iconUrl, kind: f.kind, num: "")
+                return GroupedItem(displayTitle: f.name, primary: st, variants: [st], kind: f.kind)
+            }
+        default: base = cachedLiveGroups
+        }
+        if q.isEmpty { return base }
+        return base.filter { $0.displayTitle.localizedCaseInsensitiveContains(q) }
     }
 
-    private func normalizeLive(_ raw: String) -> String {
-        raw.replacingOccurrences(of: "\\b(4K|UHD|FHD|HD|SD|H265|HEVC)\\b", with: "", options: [.regularExpression, .caseInsensitive])
-            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
-            .trimmingCharacters(in: .whitespaces)
+    private var currentRow2Items: [GroupedItem] {
+        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let base: [GroupedItem]
+        switch currentTab {
+        case "continue": base = []
+        case "favorites":
+            base = store.watchlist.map { w in
+                let st = StreamItem(id: w.id, name: w.name, categoryId: w.categoryId, ext: w.ext, iconUrl: w.iconUrl, kind: w.kind, num: "")
+                return GroupedItem(displayTitle: w.name, primary: st, variants: [st], kind: w.kind)
+            }
+        case "vod": base = Array(cachedVodGroups.dropFirst(25))
+        case "series": base = Array(cachedSeriesGroups.dropFirst(25))
+        default: base = Array(cachedVodGroups.prefix(20)) + Array(cachedSeriesGroups.prefix(15))
+        }
+        if q.isEmpty { return base }
+        return base.filter { $0.displayTitle.localizedCaseInsensitiveContains(q) }
     }
 
-    private func normalizeVod(_ raw: String) -> String {
-        raw.replacingOccurrences(of: "\\b(4K|UHD|HDR|LEG|LEGENDADO)\\b", with: "", options: [.regularExpression, .caseInsensitive])
-            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
-            .trimmingCharacters(in: .whitespaces)
-    }
-
-    private func openLiveGroup(_ g: GroupedItem) {
-        if g.variants.count > 1 {
+    // MARK: - Actions
+    private func handleGroupClick(_ g: GroupedItem) {
+        if g.kind.hasPrefix("continue_") {
+            if let c = store.continueList.first(where: { $0.id == g.primary.id }) {
+                playerPayload = PlayerLaunchPayload(
+                    title: (c.kind == "series" && !c.seriesName.isEmpty) ? c.seriesName : c.title,
+                    streamId: c.id,
+                    kind: c.kind,
+                    iconUrl: c.iconUrl,
+                    url: c.streamUrl,
+                    fallbackUrl: "",
+                    isLive: false,
+                    resumeSec: c.positionSec,
+                    seriesName: c.seriesName,
+                    variants: [],
+                    episodes: [],
+                    episodeIndex: -1
+                )
+            }
+            return
+        }
+        if g.kind == "vod" {
+            selectedVodGroup = g
+        } else if g.kind == "series" {
+            openSeries(g.primary)
+        } else if g.variants.count > 1 {
             selectedLiveGroup = g
         } else {
             let ch = g.primary
@@ -711,22 +736,84 @@ struct HomeView: View {
         }
     }
 
-    private func loadAllData() async {
+    private func recomputeLiveOrder() {
+        let pinned = Set(store.pinnedChannels)
+        cachedLiveGroups = cachedLiveGroups.sorted { a, b in
+            let aPin = pinned.contains(a.primary.id)
+            let bPin = pinned.contains(b.primary.id)
+            if aPin != bPin { return aPin }
+            return false
+        }
+    }
+
+    private func loadAllData(force: Bool) async {
         isLoadingCatalog = true
         let u = store.username
         let p = store.password
         let dns = store.dnsUrl
-        async let liveRaw = ApiService.shared.fetchCatalog(action: "get_live_streams", dns: dns, username: u, password: p)
-        async let vodRaw = ApiService.shared.fetchCatalog(action: "get_vod_streams", dns: dns, username: u, password: p)
-        async let serRaw = ApiService.shared.fetchCatalog(action: "get_series", dns: dns, username: u, password: p)
+        async let liveRaw = ApiService.shared.fetchCatalog(action: "get_live_streams", dns: dns, username: u, password: p, forceRefresh: force)
+        async let vodRaw = ApiService.shared.fetchCatalog(action: "get_vod_streams", dns: dns, username: u, password: p, forceRefresh: force)
+        async let serRaw = ApiService.shared.fetchCatalog(action: "get_series", dns: dns, username: u, password: p, forceRefresh: force)
         async let gamesRaw = ApiService.shared.fetchGamesToday()
         async let profRaw = ApiService.shared.fetchProfiles(username: u)
         async let notRaw = ApiService.shared.fetchNotices()
 
         let (l, v, s, g, pr, no) = await (liveRaw, vodRaw, serRaw, gamesRaw, profRaw, notRaw)
-        liveItems = l.map { StreamItem(id: "\($0["stream_id"] ?? "")", name: ($0["name"] as? String) ?? "", categoryId: "\($0["category_id"] ?? "")", ext: "m3u8", iconUrl: ($0["stream_icon"] as? String) ?? "", kind: "live", num: "\($0["num"] ?? "")") }
-        vodItems = v.map { StreamItem(id: "\($0["stream_id"] ?? "")", name: ($0["name"] as? String) ?? "", categoryId: "\($0["category_id"] ?? "")", ext: ($0["container_extension"] as? String) ?? "mp4", iconUrl: ($0["stream_icon"] as? String) ?? "", kind: "vod", num: "") }
-        seriesItems = s.map { StreamItem(id: "\($0["series_id"] ?? "")", name: ($0["name"] as? String) ?? "", categoryId: "\($0["category_id"] ?? "")", ext: "mp4", iconUrl: ($0["cover"] as? String) ?? "", kind: "series", num: "") }
+        let pinnedSet = Set(store.pinnedChannels)
+
+        // Processa agrupamento pesado fora da UI principal!
+        let parsed = await Task.detached(priority: .userInitiated) {
+            let lItems = l.map { StreamItem(id: "\($0["stream_id"] ?? "")", name: ($0["name"] as? String) ?? "", categoryId: "\($0["category_id"] ?? "")", ext: "m3u8", iconUrl: ($0["stream_icon"] as? String) ?? "", kind: "live", num: "\($0["num"] ?? "")") }
+            let vItems = v.map { StreamItem(id: "\($0["stream_id"] ?? "")", name: ($0["name"] as? String) ?? "", categoryId: "\($0["category_id"] ?? "")", ext: ($0["container_extension"] as? String) ?? "mp4", iconUrl: ($0["stream_icon"] as? String) ?? "", kind: "vod", num: "") }
+            let sItems = s.map { StreamItem(id: "\($0["series_id"] ?? "")", name: ($0["name"] as? String) ?? "", categoryId: "\($0["category_id"] ?? "")", ext: "mp4", iconUrl: ($0["cover"] as? String) ?? "", kind: "series", num: "") }
+
+            func cleanLive(_ raw: String) -> String {
+                raw.replacingOccurrences(of: "\\b(4K|UHD|FHD|HD|SD|H265|HEVC)\\b", with: "", options: [.regularExpression, .caseInsensitive])
+                    .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+                    .trimmingCharacters(in: .whitespaces)
+            }
+            func cleanVod(_ raw: String) -> String {
+                raw.replacingOccurrences(of: "\\b(4K|UHD|HDR|LEG|LEGENDADO)\\b", with: "", options: [.regularExpression, .caseInsensitive])
+                    .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+                    .trimmingCharacters(in: .whitespaces)
+            }
+
+            var liveMap: [String: [StreamItem]] = [:]
+            var liveOrder: [String] = []
+            for it in lItems {
+                let c = cleanLive(it.name)
+                let k = c.lowercased()
+                if liveMap[k] == nil { liveOrder.append(k) }
+                liveMap[k, default: []].append(it)
+            }
+            let lGroups = liveOrder.compactMap { k -> GroupedItem? in
+                guard let arr = liveMap[k], let f = arr.first else { return nil }
+                return GroupedItem(displayTitle: cleanLive(f.name), primary: f, variants: arr, kind: "live")
+            }.sorted { pinnedSet.contains($0.primary.id) && !pinnedSet.contains($1.primary.id) }
+
+            var vodMap: [String: [StreamItem]] = [:]
+            var vodOrder: [String] = []
+            for it in vItems {
+                let c = cleanVod(it.name)
+                let k = c.lowercased()
+                if vodMap[k] == nil { vodOrder.append(k) }
+                vodMap[k, default: []].append(it)
+            }
+            let vGroups = vodOrder.compactMap { k -> GroupedItem? in
+                guard let arr = vodMap[k], let f = arr.first else { return nil }
+                return GroupedItem(displayTitle: cleanVod(f.name), primary: f, variants: arr, kind: "vod")
+            }
+            let sGroups = sItems.map { GroupedItem(displayTitle: $0.name, primary: $0, variants: [$0], kind: "series") }
+
+            return (lItems, vItems, sItems, lGroups, vGroups, sGroups)
+        }.value
+
+        liveItems = parsed.0
+        vodItems = parsed.1
+        seriesItems = parsed.2
+        cachedLiveGroups = parsed.3
+        cachedVodGroups = parsed.4
+        cachedSeriesGroups = parsed.5
         gamesMatches = g
         profiles = pr
         notices = no
@@ -741,33 +828,43 @@ struct PosterCard: View {
     let badge: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ZStack(alignment: .topTrailing) {
-                AsyncImage(url: URL(string: iconUrl)) { img in
-                    img.resizable().scaledToFill()
-                } placeholder: {
-                    Color.white.opacity(0.08)
-                }
-                .frame(width: 112, height: 162)
+        ZStack(alignment: .bottomLeading) {
+            AsyncImage(url: URL(string: iconUrl)) { img in
+                img.resizable().scaledToFill()
+            } placeholder: {
+                Color.white.opacity(0.08)
+            }
+            .frame(width: 96, height: 136)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+
+            LinearGradient(colors: [.clear, Color.black.opacity(0.85)], startPoint: .center, endPoint: .bottom)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
 
-                if let badge {
-                    Text(badge)
-                        .font(.caption2.bold())
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Color.red)
-                        .foregroundStyle(.white)
-                        .clipShape(Capsule())
-                        .padding(6)
+            if let badge {
+                VStack {
+                    HStack {
+                        Spacer()
+                        Text(badge)
+                            .font(.system(size: 9, weight: .bold))
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 2)
+                            .background(Color.red)
+                            .foregroundStyle(.white)
+                            .clipShape(Capsule())
+                    }
+                    Spacer()
                 }
+                .padding(5)
             }
+
             Text(title)
-                .font(.caption.bold())
+                .font(.system(size: 10, weight: .bold))
                 .foregroundStyle(.white)
                 .lineLimit(2)
-                .frame(width: 112, alignment: .leading)
+                .padding(6)
         }
+        .frame(width: 96, height: 136)
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.white.opacity(0.18), lineWidth: 1))
     }
 }
 
@@ -778,34 +875,97 @@ struct LiveCard: View {
     let isPinned: Bool
 
     var body: some View {
-        VStack(spacing: 6) {
-            ZStack(alignment: .topTrailing) {
-                AsyncImage(url: URL(string: iconUrl)) { img in
-                    img.resizable().scaledToFit()
-                } placeholder: {
-                    Image(systemName: "tv").foregroundStyle(.cyan)
-                }
-                .padding(10)
-                .frame(width: 140, height: 82)
-                .background(Color.white.opacity(0.08))
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-
-                if isPinned || signals > 1 {
-                    Text(isPinned ? "📌" : "\(signals) sinais")
-                        .font(.caption2.bold())
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Color.red)
-                        .foregroundStyle(.white)
-                        .clipShape(Capsule())
-                        .padding(5)
-                }
+        ZStack(alignment: .bottomLeading) {
+            AsyncImage(url: URL(string: iconUrl)) { img in
+                img.resizable().scaledToFit()
+            } placeholder: {
+                Image(systemName: "tv").foregroundStyle(.cyan)
             }
+            .padding(14)
+            .frame(width: 146, height: 82)
+            .background(Color(red: 0.08, green: 0.11, blue: 0.19).opacity(0.92))
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+
+            if isPinned || signals > 1 {
+                VStack {
+                    HStack {
+                        Spacer()
+                        Text(isPinned ? "📌" : "\(signals) sinais")
+                            .font(.system(size: 9, weight: .bold))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Color.red)
+                            .foregroundStyle(.white)
+                            .clipShape(Capsule())
+                    }
+                    Spacer()
+                }
+                .padding(5)
+            }
+
             Text(title)
-                .font(.caption.bold())
+                .font(.system(size: 10, weight: .bold))
                 .foregroundStyle(.white)
                 .lineLimit(1)
-                .frame(width: 140)
+                .padding(.horizontal, 8)
+                .padding(.bottom, 5)
+        }
+        .frame(width: 146, height: 82)
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.white.opacity(0.2), lineWidth: 1))
+    }
+}
+
+struct VerMaisGridSheet: View {
+    let title: String
+    let items: [GroupedItem]
+    let onSelect: (GroupedItem) -> Void
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 10)], spacing: 12) {
+                    ForEach(items.prefix(150)) { g in
+                        Button { onSelect(g) } label: {
+                            PosterCard(title: g.displayTitle, iconUrl: g.primary.iconUrl, badge: g.variants.count > 1 ? "\(g.variants.count)v" : nil)
+                        }
+                    }
+                }
+                .padding()
+            }
+            .navigationTitle(title)
+        }
+    }
+}
+
+struct SettingsSheet: View {
+    let liveCount: Int
+    let vodCount: Int
+    let seriesCount: Int
+    let onSpeedtest: () -> Void
+    let onReferral: () -> Void
+    let onNotices: () -> Void
+    let onLogout: () -> Void
+    @StateObject private var store = PlaybackStore.shared
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Catálogo") {
+                    Text("📺 \(liveCount) Canais   •   🎬 \(vodCount) Filmes   •   🎞️ \(seriesCount) Séries")
+                        .font(.caption.bold())
+                        .foregroundStyle(.cyan)
+                }
+                Section("Ferramentas") {
+                    Toggle("📶 Economia de Dados no 4G/5G", isOn: Binding(get: { store.dataSaver4G }, set: { store.setDataSaver($0) }))
+                    Button("🚀 Teste de Velocidade (Mbps)", action: onSpeedtest)
+                    Button("🎁 Indique e Ganhe (+3 dias bônus)", action: onReferral)
+                    Button("🔔 Avisos do Sistema", action: onNotices)
+                }
+                Section {
+                    Button("Sair da Conta", role: .destructive, action: onLogout)
+                }
+            }
+            .navigationTitle("⚙️ Configurações")
         }
     }
 }
@@ -818,53 +978,54 @@ struct VodDetailSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 16) {
+            HStack(spacing: 18) {
                 AsyncImage(url: URL(string: group.primary.iconUrl)) { img in
                     img.resizable().scaledToFit()
                 } placeholder: { Color.gray.opacity(0.2) }
-                .frame(height: 200)
+                .frame(width: 130, height: 190)
                 .clipShape(RoundedRectangle(cornerRadius: 14))
 
-                Text(group.displayTitle)
-                    .font(.title3.bold())
-                    .multilineTextAlignment(.center)
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(group.displayTitle)
+                        .font(.title3.bold())
 
-                if group.variants.count > 1 {
-                    Picker("Versão", selection: $selectedIdx) {
-                        ForEach(Array(group.variants.enumerated()), id: \.offset) { idx, v in
-                            Text(v.name).tag(idx)
+                    if group.variants.count > 1 {
+                        Picker("Versão", selection: $selectedIdx) {
+                            ForEach(Array(group.variants.enumerated()), id: \.offset) { idx, v in
+                                Text(v.name).tag(idx)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                    }
+
+                    HStack(spacing: 10) {
+                        Button {
+                            let v = group.variants[selectedIdx]
+                            let url = "\(store.dnsUrl)/movie/\(store.username)/\(store.password)/\(v.id).\(v.ext.isEmpty ? "mp4" : v.ext)"
+                            onPlay(url, v)
+                        } label: {
+                            Label("Assistir", systemImage: "play.fill")
+                                .font(.subheadline.bold())
+                                .padding(.horizontal, 18)
+                                .padding(.vertical, 10)
+                                .background(Color.red)
+                                .foregroundStyle(.white)
+                                .clipShape(Capsule())
+                        }
+
+                        Button {
+                            store.toggleWatchlist(FavoriteItem(id: group.primary.id, name: group.displayTitle, categoryId: group.primary.categoryId, ext: group.primary.ext, iconUrl: group.primary.iconUrl, kind: "vod"))
+                        } label: {
+                            Text(store.isInWatchlist(id: group.primary.id, kind: "vod") ? "📌 Na Lista" : "📌 Mais Tarde")
+                                .font(.caption.bold())
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 10)
+                                .background(Color.blue.opacity(0.25))
+                                .clipShape(Capsule())
                         }
                     }
-                    .pickerStyle(.segmented)
+                    Spacer()
                 }
-
-                HStack(spacing: 12) {
-                    Button {
-                        let v = group.variants[selectedIdx]
-                        let url = "\(store.dnsUrl)/movie/\(store.username)/\(store.password)/\(v.id).\(v.ext.isEmpty ? "mp4" : v.ext)"
-                        onPlay(url, v)
-                    } label: {
-                        Label("Assistir", systemImage: "play.fill")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 12)
-                            .background(Color.red)
-                            .foregroundStyle(.white)
-                            .clipShape(Capsule())
-                    }
-
-                    Button {
-                        store.toggleWatchlist(FavoriteItem(id: group.primary.id, name: group.displayTitle, categoryId: group.primary.categoryId, ext: group.primary.ext, iconUrl: group.primary.iconUrl, kind: "vod"))
-                    } label: {
-                        Text(store.isInWatchlist(id: group.primary.id, kind: "vod") ? "📌 Na Lista" : "📌 Mais Tarde")
-                            .font(.subheadline.bold())
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 12)
-                            .background(Color.blue.opacity(0.2))
-                            .clipShape(Capsule())
-                    }
-                }
-                Spacer()
             }
             .padding()
         }
@@ -906,9 +1067,7 @@ struct LiveSubchannelsSheet: View {
     var body: some View {
         NavigationStack {
             List(group.variants) { ch in
-                Button {
-                    onSelect(ch)
-                } label: {
+                Button { onSelect(ch) } label: {
                     HStack {
                         Text(ch.name).foregroundStyle(.white)
                         Spacer()
@@ -940,9 +1099,8 @@ struct NoticesSheet: View {
 struct ReferralSheet: View {
     let info: ReferralInfo?
     var body: some View {
-        VStack(spacing: 16) {
-            Text("🎁 Indique e Ganhe")
-                .font(.title2.bold())
+        VStack(spacing: 14) {
+            Text("🎁 Indique e Ganhe").font(.title2.bold())
             if let info {
                 Text(info.code)
                     .font(.title.bold())
@@ -950,14 +1108,12 @@ struct ReferralSheet: View {
                     .padding()
                     .background(Color.green.opacity(0.15))
                     .clipShape(RoundedRectangle(cornerRadius: 12))
-                Text("Indicados: \(info.referredCount) • Bônus: +\(info.bonusDays) dias")
-                    .foregroundStyle(.gray)
+                Text("Indicados: \(info.referredCount) • Bônus: +\(info.bonusDays) dias").foregroundStyle(.gray)
             } else {
                 ProgressView("Carregando código...")
             }
             Spacer()
-        }
-        .padding(24)
+        }.padding(24)
     }
 }
 
@@ -966,18 +1122,13 @@ struct SpeedtestSheet: View {
     @Binding var resultText: String
     let onRun: () -> Void
     var body: some View {
-        VStack(spacing: 18) {
-            Text("🚀 Teste de Velocidade")
-                .font(.title2.bold())
+        VStack(spacing: 16) {
+            Text("🚀 Teste de Velocidade").font(.title2.bold())
             if isTesting { ProgressView() }
-            Text(resultText)
-                .multilineTextAlignment(.center)
-                .font(.headline)
-            Button("Testar Novamente", action: onRun)
-                .buttonStyle(.borderedProminent)
+            Text(resultText).multilineTextAlignment(.center).font(.headline)
+            Button("Testar Novamente", action: onRun).buttonStyle(.borderedProminent)
             Spacer()
-        }
-        .padding(24)
+        }.padding(24)
     }
 }
 
@@ -987,17 +1138,17 @@ struct RandomPickerSheet: View {
     let onPick: (GroupedItem) -> Void
     var body: some View {
         VStack(spacing: 14) {
-            Text("🎲 Surpreenda-me!")
-                .font(.title2.bold())
-            Button("🎬 Sortear Filme") {
-                if let p = vod.randomElement() { onPick(p) }
-            }.buttonStyle(.borderedProminent)
-            Button("📺 Sortear Série") {
-                if let p = series.randomElement() { onPick(p) }
-            }.buttonStyle(.borderedProminent)
+            Text("🎲 Surpreenda-me!").font(.title2.bold())
+            HStack(spacing: 12) {
+                Button("🎬 Sortear Filme") {
+                    if let p = vod.randomElement() { onPick(p) }
+                }.buttonStyle(.borderedProminent)
+                Button("📺 Sortear Série") {
+                    if let p = series.randomElement() { onPick(p) }
+                }.buttonStyle(.borderedProminent)
+            }
             Spacer()
-        }
-        .padding(24)
+        }.padding(24)
     }
 }
 
@@ -1007,16 +1158,12 @@ struct ProfilesSheet: View {
     var body: some View {
         NavigationStack {
             List(profiles) { p in
-                Button {
-                    onSelect(p)
-                } label: {
+                Button { onSelect(p) } label: {
                     HStack {
                         Text(p.isKids ? "🧸" : "👤")
                         Text(p.name)
                         Spacer()
-                        if p.isKids {
-                            Text("KIDS").font(.caption.bold()).foregroundStyle(.green)
-                        }
+                        if p.isKids { Text("KIDS").font(.caption.bold()).foregroundStyle(.green) }
                     }
                 }
             }
@@ -1024,4 +1171,3 @@ struct ProfilesSheet: View {
         }
     }
 }
-

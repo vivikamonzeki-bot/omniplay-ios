@@ -36,7 +36,19 @@ final class ApiService {
         return (dns, venc, renew)
     }
 
-    func fetchCatalog(action: String, dns: String, username: String, password: String) async -> [[String: Any]] {
+    func fetchCatalog(action: String, dns: String, username: String, password: String, forceRefresh: Bool = false) async -> [[String: Any]] {
+        let cacheUrl = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("omniplay_\(action).json")
+
+        if !forceRefresh, let cacheUrl,
+           let attrs = try? FileManager.default.attributesOfItem(atPath: cacheUrl.path),
+           let modDate = attrs[.modificationDate] as? Date,
+           Date().timeIntervalSince(modDate) < 1800,
+           let data = try? Data(contentsOf: cacheUrl),
+           let arr = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]], !arr.isEmpty {
+            return arr
+        }
+
         var comps = URLComponents(string: "\(Self.panelBase)/api_app_catalog.php")!
         comps.queryItems = [
             URLQueryItem(name: "action", value: action),
@@ -48,9 +60,16 @@ final class ApiService {
         do {
             let (data, _) = try await session.data(from: url)
             if let arr = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
+                if !arr.isEmpty, let cacheUrl {
+                    try? data.write(to: cacheUrl)
+                }
                 return arr
             }
         } catch {}
+        if let cacheUrl, let data = try? Data(contentsOf: cacheUrl),
+           let arr = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
+            return arr
+        }
         return []
     }
 

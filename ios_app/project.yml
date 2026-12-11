@@ -7,8 +7,8 @@ settings:
   base:
     PRODUCT_NAME: OmniPlayTV
     PRODUCT_BUNDLE_IDENTIFIER: com.omniplay.tv.ios
-    MARKETING_VERSION: "1.0.79"
-    CURRENT_PROJECT_VERSION: "80"
+    MARKETING_VERSION: "1.0.80"
+    CURRENT_PROJECT_VERSION: "81"
     SWIFT_VERSION: "5.9"
     TARGETED_DEVICE_FAMILY: "1,2"
 targets:
@@ -21,15 +21,15 @@ targets:
       path: OmniPlayTV/Info.plist
       properties:
         CFBundleDisplayName: OmniPlay TV
-        CFBundleShortVersionString: "1.0.79"
-        CFBundleVersion: "80"
+        CFBundleShortVersionString: "1.0.80"
+        CFBundleVersion: "81"
         UILaunchScreen: {}
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
         UISupportedInterfaceOrientations:
-          - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
+        UIRequiresFullScreen: true
         UIBackgroundModes:
           - audio
 

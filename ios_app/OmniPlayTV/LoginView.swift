@@ -8,98 +8,96 @@ struct LoginView: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(
-                colors: [Color(red: 0.02, green: 0.03, blue: 0.06), Color(red: 0.06, green: 0.09, blue: 0.16)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            .ignoresSafeArea()
+            Image("hero_bg")
+                .resizable()
+                .scaledToFill()
+                .ignoresSafeArea()
+                .overlay(
+                    LinearGradient(
+                        colors: [Color(red: 0.02, green: 0.03, blue: 0.06).opacity(0.92), Color(red: 0.02, green: 0.03, blue: 0.06).opacity(0.45)],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                )
 
-            ScrollView {
-                VStack(spacing: 20) {
-                    Image("joca_mascote")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(height: 150)
-                        .shadow(color: Color.red.opacity(0.45), radius: 20)
-                        .padding(.top, 24)
+            HStack(spacing: 24) {
+                // Esquerda: Card de Login compacto estilo Android
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(spacing: 6) {
+                            Text("OmniPlay")
+                                .font(.system(size: 24, weight: .black))
+                                .foregroundStyle(.white)
+                            Text("TV")
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundStyle(.red)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(Color.red.opacity(0.2))
+                                .clipShape(Capsule())
+                        }
 
-                    HStack(spacing: 6) {
-                        Text("OmniPlay")
-                            .font(.system(size: 30, weight: .black))
-                            .foregroundStyle(.white)
-                        Text("TV")
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundStyle(Color.red)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(Color.red.opacity(0.18))
-                            .clipShape(Capsule())
-                    }
+                        Text("Acesse sua conta para assistir")
+                            .font(.caption)
+                            .foregroundStyle(.gray)
 
-                    Text("Entre com sua conta para assistir no iPhone")
-                        .font(.subheadline)
-                        .foregroundStyle(.gray)
-
-                    VStack(spacing: 14) {
                         TextField("Usuário", text: $username)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
-                            .padding()
-                            .background(Color.white.opacity(0.08))
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12)
-                                    .stroke(Color.cyan.opacity(0.35), lineWidth: 1)
-                            )
+                            .font(.subheadline)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 10)
+                            .background(Color.white.opacity(0.09))
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.cyan.opacity(0.4), lineWidth: 1))
 
                         SecureField("Senha", text: $password)
-                            .padding()
-                            .background(Color.white.opacity(0.08))
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12)
-                                    .stroke(Color.cyan.opacity(0.35), lineWidth: 1)
-                            )
+                            .font(.subheadline)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 10)
+                            .background(Color.white.opacity(0.09))
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.cyan.opacity(0.4), lineWidth: 1))
 
                         if !errorMsg.isEmpty {
                             Text(errorMsg)
-                                .font(.footnote.bold())
+                                .font(.caption.bold())
                                 .foregroundStyle(.red)
-                                .multilineTextAlignment(.center)
                         }
 
                         Button {
                             doLogin()
                         } label: {
                             HStack {
-                                if isLoading {
-                                    ProgressView().tint(.white)
-                                }
+                                if isLoading { ProgressView().tint(.white) }
                                 Text(isLoading ? "Entrando..." : "Entrar")
-                                    .font(.headline.bold())
+                                    .font(.subheadline.bold())
                             }
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 14)
-                            .background(
-                                LinearGradient(colors: [.red, Color(red: 0.72, green: 0.1, blue: 0.1)], startPoint: .leading, endPoint: .trailing)
-                            )
+                            .padding(.vertical, 11)
+                            .background(LinearGradient(colors: [.red, Color(red: 0.72, green: 0.1, blue: 0.1)], startPoint: .leading, endPoint: .trailing))
                             .foregroundStyle(.white)
                             .clipShape(Capsule())
                         }
                         .disabled(isLoading)
                     }
-                    .padding(20)
-                    .background(Color.white.opacity(0.04))
-                    .clipShape(RoundedRectangle(cornerRadius: 20))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 20)
-                            .stroke(Color.cyan.opacity(0.25), lineWidth: 1)
-                    )
-                    .padding(.horizontal, 20)
+                    .padding(18)
+                    .background(Color(red: 0.05, green: 0.07, blue: 0.13).opacity(0.9))
+                    .clipShape(RoundedRectangle(cornerRadius: 18))
+                    .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.cyan.opacity(0.35), lineWidth: 1))
                 }
-                .padding(.bottom, 40)
+                .frame(maxWidth: 340)
+
+                // Direita: Família do Joca no sofá
+                Image("joca_login_sofa")
+                    .resizable()
+                    .scaledToFit()
+                    .clipShape(RoundedRectangle(cornerRadius: 20))
+                    .shadow(color: Color.black.opacity(0.6), radius: 16)
+                    .frame(maxWidth: .infinity, maxHeight: 300)
             }
+            .padding(.horizontal, 28)
+            .padding(.vertical, 16)
         }
     }
 
@@ -123,4 +121,3 @@ struct LoginView: View {
         }
     }
 }
-
