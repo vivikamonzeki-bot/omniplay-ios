@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct HomeView: View {
+    var previewScreen: String? = nil
     @StateObject private var store = PlaybackStore.shared
 
     @State private var liveItems: [StreamItem] = []
@@ -40,7 +41,7 @@ struct HomeView: View {
     @State private var isTestingSpeed = false
     @State private var referralInfo: ReferralInfo?
 
-    var isKids: Bool { store.activeProfile.isKids }
+    var isKids: Bool { (previewScreen == "kids") || store.activeProfile.isKids }
 
     var body: some View {
         ZStack {
@@ -131,7 +132,11 @@ struct HomeView: View {
             }
         }
         .task {
-            await loadAllData(force: false)
+            if let p = previewScreen {
+                applyPreviewSampleData(screen: p)
+            } else {
+                await loadAllData(force: false)
+            }
         }
         .fullScreenCover(item: $playerPayload) { payload in
             PlayerView(payload: payload)
@@ -818,6 +823,47 @@ struct HomeView: View {
         profiles = pr
         notices = no
         isLoadingCatalog = false
+    }
+
+    private func applyPreviewSampleData(screen: String) {
+        isLoadingCatalog = false
+        let sampleLive = [
+            ("Globo SP FHD", "16"), ("SBT HD", "4"), ("Record TV", "7"),
+            ("SporTV FHD", "39"), ("ESPN Brasil", "42"), ("Premiere Clubes", "50")
+        ].enumerated().map { idx, pair in
+            GroupedItem(
+                displayTitle: pair.0,
+                primary: StreamItem(id: "l\(idx)", name: pair.0, categoryId: "1", ext: "m3u8", iconUrl: "", kind: "live", num: pair.1),
+                variants: [StreamItem(id: "l\(idx)", name: pair.0, categoryId: "1", ext: "m3u8", iconUrl: "", kind: "live", num: pair.1)],
+                kind: "live"
+            )
+        }
+        let sampleVod = [
+            "Homem-Aranha: Um Novo Dia (2026)", "Venom: Tempo de Carnificina", "Divertida Mente 2",
+            "Vingadores: Ultimato 4K", "John Wick 4", "Super Mario Bros"
+        ].enumerated().map { idx, title in
+            GroupedItem(
+                displayTitle: title,
+                primary: StreamItem(id: "v\(idx)", name: title, categoryId: "2", ext: "mp4", iconUrl: "", kind: "vod", num: ""),
+                variants: [StreamItem(id: "v\(idx)", name: title, categoryId: "2", ext: "mp4", iconUrl: "", kind: "vod", num: "")],
+                kind: "vod"
+            )
+        }
+        cachedLiveGroups = sampleLive
+        cachedVodGroups = sampleVod
+        cachedSeriesGroups = sampleVod
+        gamesMatches = [
+            GameMatchItem(id: "g1", league: "Brasileirão Série A", teamHome: "Flamengo", teamAway: "Palmeiras", scoreHome: "2", scoreAway: "1", status: "Ao Vivo", timeLabel: "21:30 • Ao Vivo", channelHint: "Premiere"),
+            GameMatchItem(id: "g2", league: "UEFA Champions League", teamHome: "Real Madrid", teamAway: "Manchester City", scoreHome: "1", scoreAway: "1", status: "Ao Vivo", timeLabel: "17:00 • 68'", channelHint: "ESPN"),
+            GameMatchItem(id: "g3", league: "Copa do Brasil", teamHome: "São Paulo", teamAway: "Corinthians", scoreHome: "", scoreAway: "", status: "Hoje", timeLabel: "20:00", channelHint: "SporTV")
+        ]
+        if screen == "games" {
+            currentTab = "games"
+        } else if screen == "vod" {
+            currentTab = "vod"
+        } else {
+            currentTab = "live"
+        }
     }
 }
 
