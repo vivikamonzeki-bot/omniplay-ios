@@ -49,3 +49,44 @@ jobs:
           path: ios_app/OmniPlayTV.ipa
           retention-days: 30
 
+  simulator-preview:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        working-directory: ios_app
+        run: xcodegen generate
+
+      - name: Boot iPhone Simulator & Build Preview
+        working-directory: ios_app
+        run: |
+          SIM_UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[56]|iPhone 14|iPhone SE" | head -n 1 | grep -Eo "[0-9A-F-]{36}")
+          echo "Using Simulator: $SIM_UDID"
+          xcrun simctl boot "$SIM_UDID" || true
+          open -a Simulator
+          xcodebuild \
+            -project OmniPlayTV.xcodeproj \
+            -scheme OmniPlayTV \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -destination "id=$SIM_UDID" \
+            -derivedDataPath build-sim \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+          xcrun simctl install "$SIM_UDID" build-sim/Build/Products/Release-iphonesimulator/OmniPlayTV.app
+          xcrun simctl launch "$SIM_UDID" com.omniplay.tv.ios
+          sleep 6
+          xcrun simctl io "$SIM_UDID" screenshot preview_iphone.png
+
+      - name: Upload iPhone Preview Screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: OmniPlayTV-iOS-Screenshots
+          path: ios_app/preview_iphone.png
+          retention-days: 30
+
