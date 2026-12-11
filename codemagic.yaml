@@ -1,0 +1,51 @@
+workflows:
+  ios-omniplay:
+    name: OmniPlay TV iOS (IPA + Preview)
+    instance_type: mac_mini_m2
+    max_build_duration: 20
+    environment:
+      xcode: latest
+    scripts:
+      - name: Install XcodeGen & Generate Project
+        script: |
+          brew install xcodegen
+          cd ios_app
+          xcodegen generate
+      - name: Build Release IPA (Unsigned for Sideloadly)
+        script: |
+          cd ios_app
+          xcodebuild \
+            -project OmniPlayTV.xcodeproj \
+            -scheme OmniPlayTV \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_IDENTITY="" \
+            clean build
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/OmniPlayTV.app Payload/
+          zip -r OmniPlayTV.ipa Payload
+      - name: Boot Simulator & Capture Preview Screenshot
+        script: |
+          cd ios_app
+          SIM_UDID=$(xcrun simctl list devices available | grep -E "iPhone 16|iPhone 15|iPhone 14|iPhone SE" | head -n 1 | grep -Eo "[0-9A-F-]{36}")
+          echo "Using Simulator: $SIM_UDID"
+          xcrun simctl boot "$SIM_UDID" || true
+          xcodebuild \
+            -project OmniPlayTV.xcodeproj \
+            -scheme OmniPlayTV \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -destination "id=$SIM_UDID" \
+            -derivedDataPath build-sim \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+          xcrun simctl install "$SIM_UDID" build-sim/Build/Products/Release-iphonesimulator/OmniPlayTV.app
+          xcrun simctl launch "$SIM_UDID" com.omniplay.tv.ios
+          sleep 6
+          xcrun simctl io "$SIM_UDID" screenshot preview_iphone.png
+    artifacts:
+      - ios_app/OmniPlayTV.ipa
+      - ios_app/preview_iphone.png
