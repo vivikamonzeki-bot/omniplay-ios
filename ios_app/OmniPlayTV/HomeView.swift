@@ -349,7 +349,6 @@ struct HomeView: View {
                     .scaledToFill()
                     .frame(width: 18, height: 18)
                     .clipShape(Circle())
-                    .overlay(Circle().stroke(Color.red.opacity(0.6), lineWidth: 0.8))
                 HStack(spacing: 0) {
                     Text("Omni").font(.caption2.bold()).foregroundStyle(.white)
                     Text("Play").font(.caption2.bold()).foregroundStyle(.red)
@@ -1033,12 +1032,12 @@ struct HomeView: View {
     private func applyPreviewSampleData(screen: String) {
         isLoadingCatalog = false
         let sampleLive = [
-            ("GLOBO", "16", 321, "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/Rede_Globo_logo.svg/320px-Rede_Globo_logo.svg.png"),
-            ("ESPN", "42", 83, "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2f/ESPN_wordmark.svg/320px-ESPN_wordmark.svg.png"),
-            ("HBO", "110", 152, "https://upload.wikimedia.org/wikipedia/commons/thumb/d/de/HBO_logo.svg/320px-HBO_logo.svg.png"),
-            ("PREMIERE", "50", 81, "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5b/Premiere_FC_logo_2018.svg/320px-Premiere_FC_logo_2018.svg.png"),
-            ("CARTOON NETWORK", "90", 6, "https://upload.wikimedia.org/wikipedia/commons/thumb/8/80/Cartoon_Network_2010_logo.svg/320px-Cartoon_Network_2010_logo.svg.png"),
-            ("DISNEY CHANNEL", "92", 4, "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d2/2019_Disney_Channel_logo.svg/320px-2019_Disney_Channel_logo.svg.png")
+            ("GLOBO", "16", 321, "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/brazil/globo-br.png"),
+            ("ESPN", "42", 83, "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/brazil/espn-br.png"),
+            ("HBO", "110", 152, "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/brazil/hbo-br.png"),
+            ("PREMIERE", "50", 81, "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/brazil/premiere-clubes-br.png"),
+            ("CARTOON NETWORK", "90", 6, "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/brazil/cartoon-network-br.png"),
+            ("DISNEY CHANNEL", "92", 4, "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/brazil/disney-channel-br.png")
         ].enumerated().map { idx, tuple in
             let vars = (0..<min(tuple.2, 5)).map { vi in
                 StreamItem(id: "l\(idx)_\(vi)", name: "\(tuple.0) #\(vi + 1)", categoryId: "1", ext: "m3u8", iconUrl: tuple.3, kind: "live", num: tuple.1)
@@ -1052,7 +1051,7 @@ struct HomeView: View {
         }
         let sampleVod = [
             ("Homem-Aranha: Sem Volta Para Casa", "https://image.tmdb.org/t/p/w342/fVzXp3NwovUlLe7fvoRynCmBPNc.jpg"),
-            ("Venom: Tempo de Carnificina", "https://image.tmdb.org/t/p/w342/h5UzYZquxsO0k2rY62R9hC9x4vC.jpg"),
+            ("Venom: Tempo de Carnificina", "https://image.tmdb.org/t/p/w342/rjkmN1dniUHVYAtwuV3Tji7FsDO.jpg"),
             ("Divertida Mente 2", "https://image.tmdb.org/t/p/w342/vpnVM9B6NMmQpWeZvzLvDESb2QY.jpg"),
             ("Vingadores: Ultimato 4K", "https://image.tmdb.org/t/p/w342/q6725aR8Zs4IwGMXzZT8aC8lh41.jpg"),
             ("Super Mario Bros", "https://image.tmdb.org/t/p/w342/qNBAXBIQlnOThrVvA6mA2B5ggV6.jpg"),
