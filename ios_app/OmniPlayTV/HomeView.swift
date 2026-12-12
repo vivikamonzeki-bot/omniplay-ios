@@ -296,76 +296,110 @@ struct HomeView: View {
                 }
                 railButton(icon: "tv", active: currentTab == "live", color: .red) { currentTab = "live" }
                 railButton(icon: "sportscourt", active: currentTab == "games", color: .green) { currentTab = "games" }
+                railButton(icon: "face.smiling", active: isKids, color: .orange) {
+                    let next = !store.activeProfile.isKids
+                    store.setActiveProfile(CloudProfile(id: store.activeProfile.id, name: next ? "Kids" : "Principal", avatar: "joca", isKids: next, isDefault: !next))
+                }
                 railButton(icon: "film", active: currentTab == "vod", color: .cyan) { currentTab = "vod" }
                 railButton(icon: "play.rectangle.on.rectangle", active: currentTab == "series", color: .purple) { currentTab = "series" }
-                railButton(icon: "clock.arrow.circlepath", active: currentTab == "continue", color: .orange) { currentTab = "continue" }
+                railButton(icon: "shield.lefthalf.filled", active: currentTab == "heroes", color: .red) { currentTab = "heroes" }
+                railButton(icon: "clock.arrow.circlepath", active: currentTab == "continue", color: .cyan) { currentTab = "continue" }
                 railButton(icon: "star.fill", active: currentTab == "favorites", color: .yellow) { currentTab = "favorites" }
+                railButton(icon: "square.grid.2x2", active: false, color: .cyan) {
+                    verMaisTitle = row1Title
+                    verMaisItems = currentRow1Items
+                    showVerMais = true
+                }
                 railButton(icon: "arrow.clockwise", active: false, color: .cyan) {
                     Task { await loadAllData(force: true) }
                 }
                 railButton(icon: "gearshape.fill", active: false, color: .gray) {
                     showSettingsSheet = true
                 }
+                railButton(icon: "rectangle.portrait.and.arrow.right", active: false, color: .red) {
+                    store.logout()
+                }
             }
-            .padding(.vertical, 8)
-            .padding(.horizontal, 5)
+            .padding(.vertical, 6)
+            .padding(.horizontal, 4)
         }
-        .frame(width: 46)
-        .background(Color(red: 0.05, green: 0.08, blue: 0.14).opacity(0.9))
+        .frame(width: 40)
+        .background(Color(red: 0.04, green: 0.06, blue: 0.12).opacity(0.92))
         .clipShape(Capsule())
         .overlay(Capsule().stroke(Color.white.opacity(0.14), lineWidth: 1))
-        .padding(.vertical, 8)
+        .padding(.vertical, 6)
     }
 
     private func railButton(icon: String, active: Bool, color: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
-                .font(.system(size: 14, weight: .bold))
-                .foregroundStyle(active ? .white : Color.white.opacity(0.75))
-                .frame(width: 32, height: 32)
-                .background(active ? color.opacity(0.85) : Color.clear)
+                .font(.system(size: 11.5, weight: .bold))
+                .foregroundStyle(active ? .white : color.opacity(0.85))
+                .frame(width: 26, height: 24)
+                .background(active ? color.opacity(0.9) : Color.clear)
                 .clipShape(Circle())
         }
     }
 
     // MARK: - Top Right Cluster
     private var topClusterBar: some View {
-        HStack(spacing: 6) {
-            Text("OmniPlay TV")
-                .font(.caption2.bold())
-                .foregroundStyle(.white)
+        HStack(spacing: 8) {
+            HStack(spacing: 4) {
+                Circle()
+                    .fill(Color.red)
+                    .frame(width: 14, height: 14)
+                    .overlay(Image(systemName: "play.fill").font(.system(size: 6, weight: .bold)).foregroundStyle(.white))
+                HStack(spacing: 0) {
+                    Text("Omni").font(.caption2.bold()).foregroundStyle(.white)
+                    Text("Play").font(.caption2.bold()).foregroundStyle(.red)
+                }
+                Text("TV")
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundStyle(.red)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1)
+                    .background(Color.red.opacity(0.15))
+                    .clipShape(Capsule())
+                    .overlay(Capsule().stroke(Color.red.opacity(0.45), lineWidth: 0.8))
+            }
             if !store.vencimento.isEmpty {
-                Text("• Vence \(store.vencimento)")
-                    .font(.caption2)
+                Text("Vence \(store.vencimento)")
+                    .font(.system(size: 10))
                     .foregroundStyle(.gray)
             }
             if let url = URL(string: store.renewUrl), !store.renewUrl.isEmpty {
                 Link("RENOVAR", destination: url)
-                    .font(.caption2.bold())
+                    .font(.system(size: 9, weight: .bold))
                     .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
+                    .padding(.vertical, 3)
                     .background(Color.green)
                     .foregroundStyle(.white)
                     .clipShape(Capsule())
             }
             Button { showNoticesSheet = true } label: {
-                Text("🔔").font(.caption)
+                Image(systemName: "bell.fill")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.yellow)
+                    .padding(5)
+                    .background(Color.white.opacity(0.08))
+                    .clipShape(Circle())
             }
             Button { showProfilesSheet = true } label: {
-                Text(isKids ? "🧸 Kids" : "👤 \(store.activeProfile.name)")
-                    .font(.caption2.bold())
-                    .padding(.horizontal, 8)
+                Text(isKids ? "🧸 Kids ▾" : "👤 \(store.activeProfile.name) ▾")
+                    .font(.system(size: 10, weight: .bold))
+                    .padding(.horizontal, 9)
                     .padding(.vertical, 4)
-                    .background(Color.purple.opacity(0.45))
+                    .background(Color(red: 0.08, green: 0.12, blue: 0.22))
                     .foregroundStyle(.white)
                     .clipShape(Capsule())
+                    .overlay(Capsule().stroke(Color.cyan.opacity(0.45), lineWidth: 1))
             }
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 5)
-        .background(Color(red: 0.05, green: 0.08, blue: 0.14).opacity(0.88))
+        .padding(.vertical, 4)
+        .background(Color(red: 0.04, green: 0.07, blue: 0.13).opacity(0.9))
         .clipShape(Capsule())
-        .overlay(Capsule().stroke(Color.cyan.opacity(0.35), lineWidth: 1))
+        .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 1))
     }
 
     private var searchBarView: some View {
@@ -394,17 +428,23 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 10) {
                 // Hero Section (compact like Android)
                 VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 6) {
-                        Text("OmniPlay")
-                            .font(.system(size: 26, weight: .black))
-                            .foregroundStyle(.white)
+                    HStack(spacing: 7) {
+                        HStack(spacing: 0) {
+                            Text("Omni")
+                                .font(.system(size: 26, weight: .black))
+                                .foregroundStyle(.white)
+                            Text("Play")
+                                .font(.system(size: 26, weight: .black))
+                                .foregroundStyle(.red)
+                        }
                         Text("TV")
                             .font(.caption.bold())
                             .foregroundStyle(.red)
-                            .padding(.horizontal, 7)
+                            .padding(.horizontal, 8)
                             .padding(.vertical, 2)
-                            .background(Color.red.opacity(0.2))
+                            .background(Color.red.opacity(0.15))
                             .clipShape(Capsule())
+                            .overlay(Capsule().stroke(Color.red.opacity(0.45), lineWidth: 1))
                     }
                     Text(isKids ? "🌈 Mundo Kids do Joca" : "Canais ao vivo, Filmes 4K e Séries com o Joca")
                         .font(.caption)
@@ -439,7 +479,7 @@ struct HomeView: View {
                         Button {
                             currentTab = "favorites"
                         } label: {
-                            Text("★  Favoritar")
+                            Text("☆  Favoritar")
                                 .font(.caption.bold())
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 7)
@@ -451,7 +491,7 @@ struct HomeView: View {
                         Button {
                             currentTab = "games"
                         } label: {
-                            Text("📅  Guia")
+                            Text("📅  Guia TV")
                                 .font(.caption.bold())
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 7)
@@ -505,13 +545,20 @@ struct HomeView: View {
                     .foregroundStyle(.white)
                 Spacer()
                 if !items.isEmpty {
-                    Button("Ver mais ›") {
+                    Button {
                         verMaisTitle = title
                         verMaisItems = items
                         showVerMais = true
+                    } label: {
+                        Text("Ver mais ›")
+                            .font(.system(size: 10.5, weight: .bold))
+                            .foregroundStyle(.cyan)
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 3.5)
+                            .background(Color(red: 0.05, green: 0.08, blue: 0.15).opacity(0.88))
+                            .clipShape(Capsule())
+                            .overlay(Capsule().stroke(Color.cyan.opacity(0.45), lineWidth: 1))
                     }
-                    .font(.caption.bold())
-                    .foregroundStyle(.cyan)
                 }
             }
 
