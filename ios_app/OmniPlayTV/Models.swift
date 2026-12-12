@@ -55,12 +55,16 @@ struct FavoriteItem: Identifiable, Codable, Hashable {
 struct GameMatchItem: Identifiable, Hashable {
     let id: String
     let league: String
+    let leagueLogo: String
     let teamHome: String
+    let homeLogo: String
     let teamAway: String
+    let awayLogo: String
     let scoreHome: String
     let scoreAway: String
-    let status: String
-    let timeLabel: String
+    let status: String       // "live", "pre", "post"
+    let statusLabel: String  // "Ao vivo • 83'", "Em breve", "Encerrado"
+    let timeLabel: String    // "12/12 12:30"
     let channelHint: String
 }
 

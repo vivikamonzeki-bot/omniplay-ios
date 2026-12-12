@@ -112,16 +112,21 @@ final class ApiService {
             guard let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let arr = obj["matches"] as? [[String: Any]] else { return [] }
             return arr.enumerated().map { idx, m in
-                GameMatchItem(
+                let hints = (m["channels_hint"] as? [String]) ?? []
+                return GameMatchItem(
                     id: "\(m["id"] ?? idx)",
-                    league: (m["league"] as? String) ?? "Futebol",
-                    teamHome: (m["home"] as? String) ?? "",
-                    teamAway: (m["away"] as? String) ?? "",
-                    scoreHome: "\(m["score_home"] ?? "")",
-                    scoreAway: "\(m["score_away"] ?? "")",
-                    status: (m["status"] as? String) ?? "",
-                    timeLabel: (m["time"] as? String) ?? "",
-                    channelHint: (m["channel"] as? String) ?? ""
+                    league: (m["league_name"] as? String) ?? (m["league"] as? String) ?? "Futebol",
+                    leagueLogo: (m["league_logo"] as? String) ?? "",
+                    teamHome: (m["home_name"] as? String) ?? (m["home"] as? String) ?? "",
+                    homeLogo: (m["home_logo"] as? String) ?? "",
+                    teamAway: (m["away_name"] as? String) ?? (m["away"] as? String) ?? "",
+                    awayLogo: (m["away_logo"] as? String) ?? "",
+                    scoreHome: "\(m["home_score"] ?? m["score_home"] ?? "0")",
+                    scoreAway: "\(m["away_score"] ?? m["score_away"] ?? "0")",
+                    status: (m["status"] as? String) ?? "pre",
+                    statusLabel: (m["status_label"] as? String) ?? "Em breve",
+                    timeLabel: (m["date_label"] as? String) ?? (m["time_label"] as? String) ?? "",
+                    channelHint: hints.first ?? (m["channel"] as? String) ?? ""
                 )
             }
         } catch {}

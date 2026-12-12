@@ -12,7 +12,7 @@ struct HomeView: View {
     @State private var cachedSeriesGroups: [GroupedItem] = []
 
     @State private var gamesMatches: [GameMatchItem] = []
-    @State private var selectedLeague: String = "Todos"
+    @State private var selectedLeague: String = "Todos Jogos"
     @State private var profiles: [CloudProfile] = []
     @State private var notices: [NoticeItem] = []
     @State private var isLoadingCatalog = true
@@ -605,36 +605,63 @@ struct HomeView: View {
         }
     }
 
-    // MARK: - Jogos de Hoje Stage (Estádio + Ligas à Esquerda + Partidas à Direita)
+    // MARK: - Jogos de Hoje Stage (Estádio + Ligas à Esquerda + Partidas à Direita — idêntico ao Android)
     private var gamesStageView: some View {
         HStack(spacing: 12) {
-            // Ligas à esquerda
+            // Ligas à esquerda (card com logo em cima + nome embaixo)
             ScrollView(showsIndicators: false) {
-                VStack(spacing: 6) {
-                    let leagues = ["Todos"] + Array(Set(gamesMatches.map { $0.league })).sorted()
-                    ForEach(leagues, id: \.self) { lg in
+                VStack(spacing: 8) {
+                    let uniqueLeagues = Array(Set(gamesMatches.map { $0.league })).sorted()
+                    let leagueItems: [(name: String, logo: String)] = [("Todos Jogos", "")] + uniqueLeagues.map { lg in
+                        let logo = gamesMatches.first(where: { $0.league == lg && !$0.leagueLogo.isEmpty })?.leagueLogo ?? ""
+                        return (lg, logo)
+                    }
+                    ForEach(leagueItems, id: \.name) { item in
+                        let isSel = (selectedLeague == item.name)
                         Button {
-                            selectedLeague = lg
+                            selectedLeague = item.name
                         } label: {
-                            Text(lg)
-                                .font(.caption.bold())
-                                .foregroundStyle(.white)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 8)
-                                .background(selectedLeague == lg ? Color.green.opacity(0.6) : Color.black.opacity(0.55))
-                                .clipShape(RoundedRectangle(cornerRadius: 10))
-                                .overlay(RoundedRectangle(cornerRadius: 10).stroke(selectedLeague == lg ? Color.green : Color.white.opacity(0.15), lineWidth: 1))
+                            VStack(spacing: 5) {
+                                if item.name == "Todos Jogos" {
+                                    Image(systemName: "soccerball")
+                                        .font(.system(size: 20, weight: .bold))
+                                        .foregroundStyle(.green)
+                                } else if !item.logo.isEmpty {
+                                    AsyncImage(url: URL(string: item.logo)) { img in
+                                        img.resizable().scaledToFit()
+                                    } placeholder: {
+                                        Image(systemName: "trophy.fill").foregroundStyle(.yellow)
+                                    }
+                                    .frame(width: 26, height: 26)
+                                } else {
+                                    Image(systemName: "sportscourt.fill")
+                                        .font(.system(size: 16))
+                                        .foregroundStyle(.cyan)
+                                }
+                                Text(item.name)
+                                    .font(.system(size: 10.5, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .lineLimit(1)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 10)
+                            .background(Color(red: 0.04, green: 0.07, blue: 0.12).opacity(isSel ? 0.85 : 0.72))
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12)
+                                    .stroke(isSel ? Color.cyan : Color.white.opacity(0.14), lineWidth: isSel ? 1.8 : 1)
+                            )
                         }
                     }
                 }
             }
-            .frame(width: 170)
+            .frame(width: 152)
 
-            // Partidas à direita
+            // Partidas à direita (idêntico ao Android)
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 8) {
-                    let filtered = selectedLeague == "Todos" ? gamesMatches : gamesMatches.filter { $0.league == selectedLeague }
+                    let filtered = selectedLeague == "Todos Jogos" ? gamesMatches : gamesMatches.filter { $0.league == selectedLeague }
                     if filtered.isEmpty {
                         Text("Nenhum jogo encontrado.").foregroundStyle(.gray).padding(.top, 40)
                     } else {
@@ -642,34 +669,106 @@ struct HomeView: View {
                             Button {
                                 playSportsMatch(m)
                             } label: {
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(m.league).font(.caption2.bold()).foregroundStyle(.green)
-                                        Text(m.timeLabel).font(.caption2).foregroundStyle(.cyan)
+                                HStack(spacing: 10) {
+                                    // Esquerda: Logo da liga + Nome + Data/Hora
+                                    HStack(spacing: 8) {
+                                        if !m.leagueLogo.isEmpty {
+                                            AsyncImage(url: URL(string: m.leagueLogo)) { img in
+                                                img.resizable().scaledToFit()
+                                            } placeholder: {
+                                                Circle().fill(Color.white.opacity(0.15))
+                                            }
+                                            .frame(width: 22, height: 22)
+                                        }
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(m.league)
+                                                .font(.system(size: 10))
+                                                .foregroundStyle(Color(white: 0.72))
+                                                .lineLimit(1)
+                                            Text(m.timeLabel)
+                                                .font(.system(size: 10.5, weight: .bold))
+                                                .foregroundStyle(.white)
+                                        }
                                     }
-                                    .frame(width: 110, alignment: .leading)
+                                    .frame(width: 150, alignment: .leading)
 
-                                    Spacer()
-                                    Text(m.teamHome).font(.caption.bold()).foregroundStyle(.white)
-                                    Text("\(m.scoreHome.isEmpty ? "-" : m.scoreHome) x \(m.scoreAway.isEmpty ? "-" : m.scoreAway)")
-                                        .font(.subheadline.bold())
-                                        .foregroundStyle(.yellow)
-                                        .padding(.horizontal, 8)
-                                    Text(m.teamAway).font(.caption.bold()).foregroundStyle(.white)
-                                    Spacer()
+                                    // Time Casa + Escudo
+                                    HStack(spacing: 6) {
+                                        Text(m.teamHome)
+                                            .font(.system(size: 11.5, weight: .bold))
+                                            .foregroundStyle(.white)
+                                            .lineLimit(1)
+                                            .frame(maxWidth: .infinity, alignment: .trailing)
+                                        if !m.homeLogo.isEmpty {
+                                            AsyncImage(url: URL(string: m.homeLogo)) { img in
+                                                img.resizable().scaledToFit()
+                                            } placeholder: {
+                                                Circle().fill(Color.white.opacity(0.1))
+                                            }
+                                            .frame(width: 24, height: 24)
+                                        }
+                                    }
+                                    .frame(maxWidth: .infinity)
+
+                                    // Placar / VS + Pill Ao vivo / Em breve
+                                    VStack(spacing: 3) {
+                                        Text(m.status == "pre" ? "VS" : "\(m.scoreHome) x \(m.scoreAway)")
+                                            .font(.system(size: 13, weight: .black))
+                                            .foregroundStyle(.white)
+                                        Text(m.statusLabel)
+                                            .font(.system(size: 8.5, weight: .bold))
+                                            .foregroundStyle(.white)
+                                            .padding(.horizontal, 7)
+                                            .padding(.vertical, 2)
+                                            .background(m.status == "live" ? Color.red : (m.status == "pre" ? Color.green : Color.gray.opacity(0.6)))
+                                            .clipShape(Capsule())
+                                    }
+                                    .frame(width: 78)
+
+                                    // Escudo + Time Visitante
+                                    HStack(spacing: 6) {
+                                        if !m.awayLogo.isEmpty {
+                                            AsyncImage(url: URL(string: m.awayLogo)) { img in
+                                                img.resizable().scaledToFit()
+                                            } placeholder: {
+                                                Circle().fill(Color.white.opacity(0.1))
+                                            }
+                                            .frame(width: 24, height: 24)
+                                        }
+                                        Text(m.teamAway)
+                                            .font(.system(size: 11.5, weight: .bold))
+                                            .foregroundStyle(.white)
+                                            .lineLimit(1)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                    }
+                                    .frame(maxWidth: .infinity)
+
+                                    // Sininho para jogos em breve
+                                    if m.status == "pre" {
+                                        Image(systemName: "bell.fill")
+                                            .font(.system(size: 11))
+                                            .foregroundStyle(.yellow)
+                                            .frame(width: 24, height: 24)
+                                            .background(Color.black.opacity(0.45))
+                                            .clipShape(Circle())
+                                            .overlay(Circle().stroke(Color.yellow.opacity(0.45), lineWidth: 1))
+                                    } else {
+                                        Spacer().frame(width: 24)
+                                    }
                                 }
-                                .padding(10)
-                                .background(Color.black.opacity(0.65))
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 9)
+                                .background(Color(red: 0.04, green: 0.06, blue: 0.11).opacity(0.76))
                                 .clipShape(RoundedRectangle(cornerRadius: 12))
-                                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.green.opacity(0.4), lineWidth: 1))
+                                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.white.opacity(0.15), lineWidth: 1))
                             }
                         }
                     }
                 }
             }
         }
-        .padding(.top, 44)
-        .padding(.trailing, 16)
+        .padding(.top, 52)
+        .padding(.trailing, 18)
         .padding(.bottom, 12)
     }
 
@@ -950,9 +1049,9 @@ struct HomeView: View {
         cachedVodGroups = sampleVod
         cachedSeriesGroups = sampleVod
         gamesMatches = [
-            GameMatchItem(id: "g1", league: "Brasileirão Série A", teamHome: "Flamengo", teamAway: "Palmeiras", scoreHome: "2", scoreAway: "1", status: "Ao Vivo", timeLabel: "21:30 • Ao Vivo", channelHint: "Premiere"),
-            GameMatchItem(id: "g2", league: "UEFA Champions League", teamHome: "Real Madrid", teamAway: "Manchester City", scoreHome: "1", scoreAway: "1", status: "Ao Vivo", timeLabel: "17:00 • 68'", channelHint: "ESPN"),
-            GameMatchItem(id: "g3", league: "Copa do Brasil", teamHome: "São Paulo", teamAway: "Corinthians", scoreHome: "", scoreAway: "", status: "Hoje", timeLabel: "20:00", channelHint: "SporTV")
+            GameMatchItem(id: "g1", league: "Campeonato Português", leagueLogo: "https://a.espncdn.com/i/leaguelogos/soccer/500/14.png", teamHome: "Estoril", homeLogo: "", teamAway: "Santa Clara", awayLogo: "", scoreHome: "1", scoreAway: "0", status: "live", statusLabel: "Ao vivo • 83'", timeLabel: "12/12 12:30", channelHint: "ESPN"),
+            GameMatchItem(id: "g2", league: "Ligue 1", leagueLogo: "https://a.espncdn.com/i/leaguelogos/soccer/500/9.png", teamHome: "Paris Saint-Germain", homeLogo: "", teamAway: "Paris FC", awayLogo: "", scoreHome: "2", scoreAway: "0", status: "live", statusLabel: "Ao vivo • 45'+4'", timeLabel: "12/12 13:15", channelHint: "CazéTV"),
+            GameMatchItem(id: "g3", league: "Premier League", leagueLogo: "https://a.espncdn.com/i/leaguelogos/soccer/500/23.png", teamHome: "Manchester City", homeLogo: "", teamAway: "Chelsea", awayLogo: "", scoreHome: "0", scoreAway: "0", status: "pre", statusLabel: "Em breve", timeLabel: "12/12 14:30", channelHint: "ESPN")
         ]
         if screen == "games" {
             currentTab = "games"
