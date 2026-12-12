@@ -93,7 +93,7 @@ struct HomeView: View {
                         topClusterBar
                     }
                 }
-                .padding(.top, 20)
+                .padding(.top, 26)
                 .padding(.trailing, 20)
                 Spacer()
             }
@@ -1135,9 +1135,27 @@ struct LiveCard: View {
     let signals: Int
     let isPinned: Bool
 
+    private var bundledBrandImage: String? {
+        switch title.uppercased() {
+        case "GLOBO": return "ch_globo"
+        case "ESPN": return "ch_espn"
+        case "HBO": return "ch_hbo"
+        case "PREMIERE": return "ch_premiere"
+        default: return nil
+        }
+    }
+
     var body: some View {
         ZStack(alignment: .bottomLeading) {
-            if !iconUrl.isEmpty {
+            if let assetName = bundledBrandImage {
+                Image(assetName)
+                    .resizable()
+                    .scaledToFit()
+                    .padding(16)
+                    .frame(width: 146, height: 82)
+                    .background(Color(red: 0.08, green: 0.11, blue: 0.19).opacity(0.92))
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+            } else if !iconUrl.isEmpty {
                 AsyncImage(url: URL(string: iconUrl)) { img in
                     img.resizable().scaledToFit()
                 } placeholder: {
