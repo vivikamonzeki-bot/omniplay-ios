@@ -87,14 +87,14 @@ struct HomeView: View {
                 HStack(spacing: 8) {
                     if showSearch {
                         searchBarView
-                            .padding(.leading, 74)
+                            .padding(.leading, 68)
                     } else {
                         Spacer()
                         topClusterBar
                     }
                 }
-                .padding(.top, 10)
-                .padding(.trailing, 14)
+                .padding(.top, 14)
+                .padding(.trailing, 18)
                 Spacer()
             }
 
@@ -289,89 +289,92 @@ struct HomeView: View {
 
     // MARK: - Floating Left Rail
     private var leftRail: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(spacing: 4) {
-                railButton(icon: "magnifyingglass", active: showSearch, color: .cyan) {
-                    withAnimation { showSearch.toggle() }
-                }
-                railButton(icon: "tv", active: currentTab == "live", color: .red) { currentTab = "live" }
-                railButton(icon: "sportscourt", active: currentTab == "games", color: .green) { currentTab = "games" }
-                railButton(icon: "face.smiling", active: isKids, color: .orange) {
-                    let next = !store.activeProfile.isKids
-                    store.setActiveProfile(CloudProfile(id: store.activeProfile.id, name: next ? "Kids" : "Principal", avatar: "joca", isKids: next, isDefault: !next))
-                }
-                railButton(icon: "film", active: currentTab == "vod", color: .cyan) { currentTab = "vod" }
-                railButton(icon: "play.rectangle.on.rectangle", active: currentTab == "series", color: .purple) { currentTab = "series" }
-                railButton(icon: "shield.lefthalf.filled", active: currentTab == "heroes", color: .red) { currentTab = "heroes" }
-                railButton(icon: "clock.arrow.circlepath", active: currentTab == "continue", color: .cyan) { currentTab = "continue" }
-                railButton(icon: "star.fill", active: currentTab == "favorites", color: .yellow) { currentTab = "favorites" }
-                railButton(icon: "square.grid.2x2", active: false, color: .cyan) {
-                    verMaisTitle = row1Title
-                    verMaisItems = currentRow1Items
-                    showVerMais = true
-                }
-                railButton(icon: "arrow.clockwise", active: false, color: .cyan) {
-                    Task { await loadAllData(force: true) }
-                }
-                railButton(icon: "gearshape.fill", active: false, color: .gray) {
-                    showSettingsSheet = true
-                }
-                railButton(icon: "rectangle.portrait.and.arrow.right", active: false, color: .red) {
-                    store.logout()
-                }
+        VStack(spacing: 2) {
+            railButton(icon: "magnifyingglass", active: showSearch, color: .cyan) {
+                withAnimation { showSearch.toggle() }
             }
-            .padding(.vertical, 6)
-            .padding(.horizontal, 4)
+            railButton(icon: "tv", active: currentTab == "live", color: .red) { currentTab = "live" }
+            railButton(icon: "sportscourt", active: currentTab == "games", color: .green) { currentTab = "games" }
+            railButton(icon: "face.smiling", active: isKids, color: .orange) {
+                let next = !store.activeProfile.isKids
+                store.setActiveProfile(CloudProfile(id: store.activeProfile.id, name: next ? "Kids" : "Principal", avatar: "joca", isKids: next, isDefault: !next))
+            }
+            railButton(icon: "film", active: currentTab == "vod", color: .cyan) { currentTab = "vod" }
+            railButton(icon: "play.rectangle.on.rectangle", active: currentTab == "series", color: .purple) { currentTab = "series" }
+            railButton(icon: "shield.lefthalf.filled", active: currentTab == "heroes", color: .red) { currentTab = "heroes" }
+            railButton(icon: "clock.arrow.circlepath", active: currentTab == "continue", color: .cyan) { currentTab = "continue" }
+            railButton(icon: "star.fill", active: currentTab == "favorites", color: .yellow) { currentTab = "favorites" }
+            railButton(icon: "square.grid.2x2", active: false, color: .cyan) {
+                verMaisTitle = row1Title
+                verMaisItems = currentRow1Items
+                showVerMais = true
+            }
+            railButton(icon: "arrow.clockwise", active: false, color: .cyan) {
+                Task { await loadAllData(force: true) }
+            }
+            railButton(icon: "gearshape.fill", active: false, color: .gray) {
+                showSettingsSheet = true
+            }
+            railButton(icon: "rectangle.portrait.and.arrow.right", active: false, color: .red) {
+                store.logout()
+            }
         }
+        .padding(.vertical, 6)
+        .padding(.horizontal, 4)
         .frame(width: 40)
-        .background(Color(red: 0.04, green: 0.06, blue: 0.12).opacity(0.92))
+        .background(Color(red: 0.04, green: 0.06, blue: 0.12).opacity(0.94))
         .clipShape(Capsule())
         .overlay(Capsule().stroke(Color.white.opacity(0.14), lineWidth: 1))
-        .padding(.vertical, 6)
+        .padding(.vertical, 10)
     }
 
     private func railButton(icon: String, active: Bool, color: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
-                .font(.system(size: 11.5, weight: .bold))
-                .foregroundStyle(active ? .white : color.opacity(0.85))
-                .frame(width: 26, height: 24)
-                .background(active ? color.opacity(0.9) : Color.clear)
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(active ? .white : color.opacity(0.88))
+                .frame(width: 24, height: 22)
+                .background(active ? color.opacity(0.92) : Color.clear)
                 .clipShape(Circle())
         }
     }
 
     // MARK: - Top Right Cluster
     private var topClusterBar: some View {
-        HStack(spacing: 8) {
-            HStack(spacing: 4) {
+        let vencDisplay = !store.vencimento.isEmpty ? store.vencimento : (previewScreen != nil ? "27/02/2027" : "")
+        return HStack(spacing: 8) {
+            HStack(spacing: 5) {
                 Circle()
                     .fill(Color.red)
-                    .frame(width: 14, height: 14)
+                    .frame(width: 15, height: 15)
                     .overlay(Image(systemName: "play.fill").font(.system(size: 6, weight: .bold)).foregroundStyle(.white))
                 HStack(spacing: 0) {
                     Text("Omni").font(.caption2.bold()).foregroundStyle(.white)
                     Text("Play").font(.caption2.bold()).foregroundStyle(.red)
                 }
                 Text("TV")
-                    .font(.system(size: 8, weight: .bold))
+                    .font(.system(size: 8.5, weight: .bold))
                     .foregroundStyle(.red)
                     .padding(.horizontal, 5)
-                    .padding(.vertical, 1)
+                    .padding(.vertical, 1.5)
                     .background(Color.red.opacity(0.15))
                     .clipShape(Capsule())
-                    .overlay(Capsule().stroke(Color.red.opacity(0.45), lineWidth: 0.8))
+                    .overlay(Capsule().stroke(Color.red.opacity(0.45), lineWidth: 0.9))
             }
-            if !store.vencimento.isEmpty {
-                Text("Vence \(store.vencimento)")
+            if !vencDisplay.isEmpty {
+                Text("Vence \(vencDisplay)")
                     .font(.system(size: 10))
-                    .foregroundStyle(.gray)
+                    .foregroundStyle(Color(white: 0.78))
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 3.5)
+                    .background(Color(red: 0.08, green: 0.11, blue: 0.19))
+                    .clipShape(Capsule())
             }
             if let url = URL(string: store.renewUrl), !store.renewUrl.isEmpty {
                 Link("RENOVAR", destination: url)
                     .font(.system(size: 9, weight: .bold))
                     .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
+                    .padding(.vertical, 3.5)
                     .background(Color.green)
                     .foregroundStyle(.white)
                     .clipShape(Capsule())
@@ -380,26 +383,30 @@ struct HomeView: View {
                 Image(systemName: "bell.fill")
                     .font(.system(size: 10))
                     .foregroundStyle(.yellow)
-                    .padding(5)
-                    .background(Color.white.opacity(0.08))
+                    .frame(width: 24, height: 24)
+                    .background(Color(red: 0.07, green: 0.10, blue: 0.18))
                     .clipShape(Circle())
+                    .overlay(Circle().stroke(Color.yellow.opacity(0.45), lineWidth: 1))
             }
             Button { showProfilesSheet = true } label: {
-                Text(isKids ? "🧸 Kids ▾" : "👤 \(store.activeProfile.name) ▾")
-                    .font(.system(size: 10, weight: .bold))
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 4)
-                    .background(Color(red: 0.08, green: 0.12, blue: 0.22))
-                    .foregroundStyle(.white)
-                    .clipShape(Capsule())
-                    .overlay(Capsule().stroke(Color.cyan.opacity(0.45), lineWidth: 1))
+                HStack(spacing: 4) {
+                    Image(systemName: "pawprint.fill").font(.system(size: 9)).foregroundStyle(.cyan)
+                    Text(isKids ? "Kids ▾" : "\(store.activeProfile.name) ▾")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.white)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(Color(red: 0.07, green: 0.10, blue: 0.19))
+                .clipShape(Capsule())
+                .overlay(Capsule().stroke(Color.purple.opacity(0.55), lineWidth: 1))
             }
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 4)
-        .background(Color(red: 0.04, green: 0.07, blue: 0.13).opacity(0.9))
+        .background(Color(red: 0.04, green: 0.07, blue: 0.13).opacity(0.92))
         .clipShape(Capsule())
-        .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 1))
+        .overlay(Capsule().stroke(Color.white.opacity(0.16), lineWidth: 1))
     }
 
     private var searchBarView: some View {
@@ -846,9 +853,23 @@ struct HomeView: View {
             let sItems = s.map { StreamItem(id: "\($0["series_id"] ?? "")", name: ($0["name"] as? String) ?? "", categoryId: "\($0["category_id"] ?? "")", ext: "mp4", iconUrl: ($0["cover"] as? String) ?? "", kind: "series", num: "") }
 
             func cleanLive(_ raw: String) -> String {
-                raw.replacingOccurrences(of: "\\b(4K|UHD|FHD|HD|SD|H265|HEVC)\\b", with: "", options: [.regularExpression, .caseInsensitive])
+                let noQual = raw.replacingOccurrences(of: "\\b(4K|UHD|FHD|HD|SD|H265|HEVC|H\\.265)\\b", with: "", options: [.regularExpression, .caseInsensitive])
                     .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
                     .trimmingCharacters(in: .whitespaces)
+                let low = noQual.lowercased()
+                if low.contains("globo") { return "GLOBO" }
+                if low.contains("espn") { return "ESPN" }
+                if low.contains("hbo") { return "HBO" }
+                if low.contains("premiere") { return "PREMIERE" }
+                if low.contains("sportv") { return "SPORTV" }
+                if low.contains("telecine") { return "TELECINE" }
+                if low.contains("fazenda") { return "A FAZENDA" }
+                if low.contains("sbt") { return "SBT" }
+                if low.contains("record") { return "RECORD" }
+                if low.contains("band") && !low.contains("bandsports") { return "BAND" }
+                if low.contains("discovery") { return "DISCOVERY" }
+                if low.contains("cartoon") { return "CARTOON NETWORK" }
+                return noQual
             }
             func cleanVod(_ raw: String) -> String {
                 raw.replacingOccurrences(of: "\\b(4K|UHD|HDR|LEG|LEGENDADO)\\b", with: "", options: [.regularExpression, .caseInsensitive])
@@ -901,13 +922,16 @@ struct HomeView: View {
     private func applyPreviewSampleData(screen: String) {
         isLoadingCatalog = false
         let sampleLive = [
-            ("Globo SP FHD", "16"), ("SBT HD", "4"), ("Record TV", "7"),
-            ("SporTV FHD", "39"), ("ESPN Brasil", "42"), ("Premiere Clubes", "50")
-        ].enumerated().map { idx, pair in
-            GroupedItem(
-                displayTitle: pair.0,
-                primary: StreamItem(id: "l\(idx)", name: pair.0, categoryId: "1", ext: "m3u8", iconUrl: "", kind: "live", num: pair.1),
-                variants: [StreamItem(id: "l\(idx)", name: pair.0, categoryId: "1", ext: "m3u8", iconUrl: "", kind: "live", num: pair.1)],
+            ("GLOBO", "16", 321), ("ESPN", "42", 83), ("HBO", "110", 152),
+            ("PREMIERE", "50", 81), ("SPORTV", "39", 18), ("TELECINE", "120", 24)
+        ].enumerated().map { idx, tuple in
+            let vars = (0..<min(tuple.2, 5)).map { vi in
+                StreamItem(id: "l\(idx)_\(vi)", name: "\(tuple.0) #\(vi + 1)", categoryId: "1", ext: "m3u8", iconUrl: "", kind: "live", num: tuple.1)
+            }
+            return GroupedItem(
+                displayTitle: tuple.0,
+                primary: vars[0],
+                variants: vars,
                 kind: "live"
             )
         }
@@ -995,15 +1019,28 @@ struct LiveCard: View {
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
-            AsyncImage(url: URL(string: iconUrl)) { img in
-                img.resizable().scaledToFit()
-            } placeholder: {
-                Image(systemName: "tv").foregroundStyle(.cyan)
+            if !iconUrl.isEmpty {
+                AsyncImage(url: URL(string: iconUrl)) { img in
+                    img.resizable().scaledToFit()
+                } placeholder: {
+                    Text(title)
+                        .font(.system(size: 14, weight: .black))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                }
+                .padding(14)
+                .frame(width: 146, height: 82)
+                .background(Color(red: 0.08, green: 0.11, blue: 0.19).opacity(0.92))
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+            } else {
+                Text(title)
+                    .font(.system(size: 15, weight: .black))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .frame(width: 146, height: 82)
+                    .background(Color(red: 0.08, green: 0.11, blue: 0.19).opacity(0.92))
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
             }
-            .padding(14)
-            .frame(width: 146, height: 82)
-            .background(Color(red: 0.08, green: 0.11, blue: 0.19).opacity(0.92))
-            .clipShape(RoundedRectangle(cornerRadius: 12))
 
             if isPinned || signals > 1 {
                 VStack {
@@ -1021,13 +1058,6 @@ struct LiveCard: View {
                 }
                 .padding(5)
             }
-
-            Text(title)
-                .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .padding(.horizontal, 8)
-                .padding(.bottom, 5)
         }
         .frame(width: 146, height: 82)
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.white.opacity(0.2), lineWidth: 1))
