@@ -206,32 +206,58 @@ struct HomeView: View {
                 handleGroupClick(g)
             }
         }
-        .sheet(isPresented: $showSettingsSheet) {
-            SettingsSheet(
-                liveCount: liveItems.count,
-                vodCount: vodItems.count,
-                seriesCount: seriesItems.count,
-                onSpeedtest: {
-                    showSettingsSheet = false
-                    showSpeedtestSheet = true
-                    runSpeedtestNow()
-                },
-                onReferral: {
-                    showSettingsSheet = false
-                    showReferralSheet = true
-                    Task { referralInfo = await ApiService.shared.fetchReferral(username: store.username) }
-                },
-                onNotices: {
-                    showSettingsSheet = false
-                    showNoticesSheet = true
-                },
-                onLogout: {
-                    showSettingsSheet = false
-                    store.logout()
+        .overlay {
+            if showSettingsSheet {
+                ModalBackdrop(onDismiss: { showSettingsSheet = false }) {
+                    SettingsSheet(
+                        liveCount: liveItems.count,
+                        vodCount: vodItems.count,
+                        seriesCount: seriesItems.count,
+                        onSpeedtest: {
+                            showSettingsSheet = false
+                            showSpeedtestSheet = true
+                            runSpeedtestNow()
+                        },
+                        onReferral: {
+                            showSettingsSheet = false
+                            showReferralSheet = true
+                            Task { referralInfo = await ApiService.shared.fetchReferral(username: store.username) }
+                        },
+                        onNotices: {
+                            showSettingsSheet = false
+                            showNoticesSheet = true
+                        },
+                        onLogout: {
+                            showSettingsSheet = false
+                            store.logout()
+                        },
+                        onClose: { showSettingsSheet = false }
+                    )
                 }
-            )
+            } else if showNoticesSheet {
+                ModalBackdrop(onDismiss: { showNoticesSheet = false }) {
+                    NoticesSheet(
+                        notices: notices,
+                        liveCount: liveItems.count,
+                        vodCount: vodItems.count,
+                        seriesCount: seriesItems.count,
+                        onClose: { showNoticesSheet = false }
+                    )
+                }
+            } else if showProfilesSheet {
+                ModalBackdrop(onDismiss: { showProfilesSheet = false }) {
+                    ProfilesSheet(
+                        profiles: profiles,
+                        activeId: store.activeProfile.id,
+                        onSelect: { prof in
+                            store.setActiveProfile(prof)
+                            showProfilesSheet = false
+                        },
+                        onClose: { showProfilesSheet = false }
+                    )
+                }
+            }
         }
-        .sheet(isPresented: $showNoticesSheet) { NoticesSheet(notices: notices) }
         .sheet(isPresented: $showReferralSheet) { ReferralSheet(info: referralInfo) }
         .sheet(isPresented: $showSpeedtestSheet) {
             SpeedtestSheet(isTesting: $isTestingSpeed, resultText: $speedResultText) { runSpeedtestNow() }
@@ -240,12 +266,6 @@ struct HomeView: View {
             RandomPickerSheet(vod: cachedVodGroups, series: cachedSeriesGroups) { picked in
                 showRandomSheet = false
                 handleGroupClick(picked)
-            }
-        }
-        .sheet(isPresented: $showProfilesSheet) {
-            ProfilesSheet(profiles: profiles) { prof in
-                store.setActiveProfile(prof)
-                showProfilesSheet = false
             }
         }
     }
@@ -1241,6 +1261,22 @@ struct VerMaisGridSheet: View {
     }
 }
 
+struct ModalBackdrop<Content: View>: View {
+    let onDismiss: () -> Void
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.72)
+                .ignoresSafeArea()
+                .onTapGesture(perform: onDismiss)
+            content
+                .padding(.horizontal, 26)
+                .padding(.vertical, 16)
+        }
+    }
+}
+
 struct SettingsSheet: View {
     let liveCount: Int
     let vodCount: Int
@@ -1249,27 +1285,143 @@ struct SettingsSheet: View {
     let onReferral: () -> Void
     let onNotices: () -> Void
     let onLogout: () -> Void
+    let onClose: () -> Void
     @StateObject private var store = PlaybackStore.shared
+    @State private var bufferMode: String = UserDefaults.standard.string(forKey: "buffer_mode") ?? "balanced"
+    @State private var cacheCleared = false
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section("Catálogo") {
-                    Text("📺 \(liveCount) Canais   •   🎬 \(vodCount) Filmes   •   🎞️ \(seriesCount) Séries")
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("⚙️ Configurações do OmniPlay TV")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(.white)
+                    Spacer()
+                    Button("Fechar", action: onClose)
                         .font(.caption.bold())
                         .foregroundStyle(.cyan)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 6)
+                        .background(Color(red: 0.06, green: 0.09, blue: 0.16))
+                        .clipShape(Capsule())
+                        .overlay(Capsule().stroke(Color.cyan.opacity(0.5), lineWidth: 1))
                 }
-                Section("Ferramentas") {
-                    Toggle("📶 Economia de Dados no 4G/5G", isOn: Binding(get: { store.dataSaver4G }, set: { store.setDataSaver($0) }))
-                    Button("🚀 Teste de Velocidade (Mbps)", action: onSpeedtest)
-                    Button("🎁 Indique e Ganhe (+3 dias bônus)", action: onReferral)
-                    Button("🔔 Avisos do Sistema", action: onNotices)
+
+                Text("📺 \(liveCount) Canais   •   🎬 \(vodCount) Filmes   •   🎞️ \(seriesCount) Séries")
+                    .font(.system(size: 11.5, weight: .bold))
+                    .foregroundStyle(.cyan)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 7)
+                    .background(Color(red: 0.08, green: 0.11, blue: 0.18))
+                    .clipShape(Capsule())
+                    .overlay(Capsule().stroke(Color.cyan.opacity(0.45), lineWidth: 1))
+
+                Text("Ferramentas & Conta:")
+                    .font(.caption.bold())
+                    .foregroundStyle(Color(white: 0.8))
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        toolPill("⚡ Rede & Mbps", stroke: .yellow, action: onSpeedtest)
+                        toolPill("🎁 Indique e Ganhe", stroke: .purple, action: onReferral)
+                        toolPill("🔔 Avisos", stroke: .yellow, action: onNotices)
+                        if let url = URL(string: store.renewUrl), !store.renewUrl.isEmpty {
+                            Link("💳 Renovar PIX", destination: url)
+                                .font(.caption2.bold())
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 7)
+                                .background(Color(red: 0.06, green: 0.09, blue: 0.16))
+                                .clipShape(Capsule())
+                                .overlay(Capsule().stroke(Color.green.opacity(0.7), lineWidth: 1))
+                        }
+                        toolPill("🚪 Sair da Conta", stroke: .red, action: onLogout)
+                    }
                 }
-                Section {
-                    Button("Sair da Conta", role: .destructive, action: onLogout)
+
+                Text("Modo de Buffer do Player:")
+                    .font(.caption.bold())
+                    .foregroundStyle(Color(white: 0.8))
+
+                HStack(spacing: 8) {
+                    bufferPill("fast", label: "⚡ Instantâneo")
+                    bufferPill("balanced", label: "⚖️ Equilibrado")
+                    bufferPill("safe", label: "🛡️ Anti-Travamento")
+                }
+
+                Button {
+                    store.setDataSaver(!store.dataSaver4G)
+                } label: {
+                    Text(store.dataSaver4G ? "☑ Economia de Dados no 4G/5G (priorizar HD/SD)" : "☐ Economia de Dados no 4G/5G (priorizar HD/SD)")
+                        .font(.caption.bold())
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(Color(red: 0.06, green: 0.09, blue: 0.16))
+                        .clipShape(Capsule())
+                        .overlay(Capsule().stroke(Color.green.opacity(0.45), lineWidth: 1))
+                }
+
+                Button {
+                    if let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first {
+                        try? FileManager.default.removeItem(at: dir.appendingPathComponent("omniplay_get_live_streams.json"))
+                        try? FileManager.default.removeItem(at: dir.appendingPathComponent("omniplay_get_vod_streams.json"))
+                        try? FileManager.default.removeItem(at: dir.appendingPathComponent("omniplay_get_series.json"))
+                    }
+                    cacheCleared = true
+                } label: {
+                    Text(cacheCleared ? "🗑️ Cache limpo com sucesso!" : "🗑️ Limpar Cache de Imagens & Catálogo")
+                        .font(.caption.bold())
+                        .foregroundStyle(Color(red: 0.98, green: 0.65, blue: 0.65))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        .background(Color(red: 0.17, green: 0.05, blue: 0.08).opacity(0.6))
+                        .clipShape(Capsule())
+                        .overlay(Capsule().stroke(Color.red.opacity(0.5), lineWidth: 1))
                 }
             }
-            .navigationTitle("⚙️ Configurações")
+        }
+        .padding(18)
+        .frame(maxWidth: 640, maxHeight: 330)
+        .background(
+            LinearGradient(
+                colors: [Color(red: 0.04, green: 0.07, blue: 0.13), Color(red: 0.08, green: 0.09, blue: 0.17)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 20))
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.cyan.opacity(0.6), lineWidth: 1.8))
+    }
+
+    private func toolPill(_ title: String, stroke: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.caption2.bold())
+                .foregroundStyle(.white)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(Color(red: 0.06, green: 0.09, blue: 0.16))
+                .clipShape(Capsule())
+                .overlay(Capsule().stroke(stroke.opacity(0.65), lineWidth: 1))
+        }
+    }
+
+    private func bufferPill(_ key: String, label: String) -> some View {
+        let sel = (bufferMode == key)
+        return Button {
+            bufferMode = key
+            UserDefaults.standard.set(key, forKey: "buffer_mode")
+        } label: {
+            Text(label)
+                .font(.caption2.bold())
+                .foregroundStyle(.white)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(sel ? Color(red: 0.01, green: 0.52, blue: 0.78) : Color(red: 0.12, green: 0.16, blue: 0.23))
+                .clipShape(Capsule())
+                .overlay(Capsule().stroke(sel ? Color.cyan : Color.gray.opacity(0.45), lineWidth: 1))
         }
     }
 }
@@ -1386,17 +1538,80 @@ struct LiveSubchannelsSheet: View {
 
 struct NoticesSheet: View {
     let notices: [NoticeItem]
+    let liveCount: Int
+    let vodCount: Int
+    let seriesCount: Int
+    let onClose: () -> Void
+
     var body: some View {
-        NavigationStack {
-            List(notices) { n in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(n.title).font(.headline).foregroundStyle(.yellow)
-                    Text(n.message).font(.subheadline)
-                    Text(n.createdAt).font(.caption2).foregroundStyle(.gray)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("🔔 Avisos & Novidades")
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(.white)
+                Spacer()
+                Button("Fechar", action: onClose)
+                    .font(.caption.bold())
+                    .foregroundStyle(.cyan)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .background(Color(red: 0.06, green: 0.09, blue: 0.16))
+                    .clipShape(Capsule())
+                    .overlay(Capsule().stroke(Color.cyan.opacity(0.5), lineWidth: 1))
+            }
+
+            Text("📺 \(liveCount) Canais   •   🎬 \(vodCount) Filmes   •   🎞️ \(seriesCount) Séries")
+                .font(.system(size: 11.5, weight: .bold))
+                .foregroundStyle(.cyan)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 7)
+                .background(Color(red: 0.08, green: 0.11, blue: 0.18))
+                .clipShape(Capsule())
+                .overlay(Capsule().stroke(Color.cyan.opacity(0.45), lineWidth: 1))
+
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 8) {
+                    if notices.isEmpty {
+                        Text("Nenhum aviso no momento.")
+                            .font(.caption)
+                            .foregroundStyle(.gray)
+                            .padding(.top, 12)
+                    } else {
+                        ForEach(notices) { n in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(n.title)
+                                    .font(.subheadline.bold())
+                                    .foregroundStyle(.yellow)
+                                Text(n.message)
+                                    .font(.caption)
+                                    .foregroundStyle(.white)
+                                if !n.createdAt.isEmpty {
+                                    Text(n.createdAt)
+                                        .font(.caption2)
+                                        .foregroundStyle(.gray)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(12)
+                            .background(Color(red: 0.08, green: 0.11, blue: 0.18))
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.yellow.opacity(0.35), lineWidth: 1))
+                        }
+                    }
                 }
             }
-            .navigationTitle("🔔 Avisos")
         }
+        .padding(18)
+        .frame(maxWidth: 620, maxHeight: 300)
+        .background(
+            LinearGradient(
+                colors: [Color(red: 0.04, green: 0.07, blue: 0.13), Color(red: 0.08, green: 0.09, blue: 0.17)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 20))
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.yellow.opacity(0.6), lineWidth: 1.8))
     }
 }
 
@@ -1458,20 +1673,82 @@ struct RandomPickerSheet: View {
 
 struct ProfilesSheet: View {
     let profiles: [CloudProfile]
+    let activeId: Int
     let onSelect: (CloudProfile) -> Void
+    let onClose: () -> Void
+
     var body: some View {
-        NavigationStack {
-            List(profiles) { p in
-                Button { onSelect(p) } label: {
-                    HStack {
-                        Text(p.isKids ? "🧸" : "👤")
-                        Text(p.name)
-                        Spacer()
-                        if p.isKids { Text("KIDS").font(.caption.bold()).foregroundStyle(.green) }
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Text("👤 Quem está assistindo?")
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(.white)
+                Spacer()
+                Text("🔐 PIN")
+                    .font(.caption2.bold())
+                    .foregroundStyle(.yellow)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 6)
+                    .background(Color(red: 0.06, green: 0.09, blue: 0.16))
+                    .clipShape(Capsule())
+                    .overlay(Capsule().stroke(Color.yellow.opacity(0.55), lineWidth: 1))
+                Button("Fechar", action: onClose)
+                    .font(.caption.bold())
+                    .foregroundStyle(.cyan)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .background(Color(red: 0.06, green: 0.09, blue: 0.16))
+                    .clipShape(Capsule())
+                    .overlay(Capsule().stroke(Color.cyan.opacity(0.5), lineWidth: 1))
+            }
+
+            Text("Perfis, Favoritos e Continue de Onde Parou sincronizados entre Celular e Smart TV.")
+                .font(.caption2)
+                .foregroundStyle(.gray)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    ForEach(profiles) { p in
+                        let isSel = (p.id == activeId || (activeId == 0 && p.isDefault))
+                        Button { onSelect(p) } label: {
+                            VStack(spacing: 6) {
+                                Image(p.isKids ? "joca_kids_world" : "joca_mascote")
+                                    .resizable()
+                                    .scaledToFill()
+                                    .frame(width: 68, height: 68)
+                                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                                Text(p.name)
+                                    .font(.caption.bold())
+                                    .foregroundStyle(.white)
+                                    .lineLimit(1)
+                                Text(isSel ? "• Ativo" : (p.isKids ? "Modo Kids" : "Tocar p/ entrar"))
+                                    .font(.system(size: 9.5, weight: .bold))
+                                    .foregroundStyle(isSel ? Color.purple : Color.gray)
+                            }
+                            .frame(width: 112)
+                            .padding(.vertical, 10)
+                            .background(isSel ? Color.purple.opacity(0.22) : Color(red: 0.06, green: 0.09, blue: 0.16))
+                            .clipShape(RoundedRectangle(cornerRadius: 16))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 16)
+                                    .stroke(isSel ? Color.purple : Color.white.opacity(0.18), lineWidth: isSel ? 2 : 1)
+                            )
+                        }
                     }
                 }
+                .padding(.vertical, 4)
             }
-            .navigationTitle("Perfis")
         }
+        .padding(18)
+        .frame(maxWidth: 620)
+        .background(
+            LinearGradient(
+                colors: [Color(red: 0.04, green: 0.07, blue: 0.13), Color(red: 0.08, green: 0.09, blue: 0.17)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 20))
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.purple.opacity(0.65), lineWidth: 1.8))
     }
 }
