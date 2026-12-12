@@ -93,8 +93,8 @@ struct HomeView: View {
                         topClusterBar
                     }
                 }
-                .padding(.top, 14)
-                .padding(.trailing, 18)
+                .padding(.top, 20)
+                .padding(.trailing, 20)
                 Spacer()
             }
 
@@ -344,10 +344,12 @@ struct HomeView: View {
         let vencDisplay = !store.vencimento.isEmpty ? store.vencimento : (previewScreen != nil ? "27/02/2027" : "")
         return HStack(spacing: 8) {
             HStack(spacing: 5) {
-                Circle()
-                    .fill(Color.red)
-                    .frame(width: 15, height: 15)
-                    .overlay(Image(systemName: "play.fill").font(.system(size: 6, weight: .bold)).foregroundStyle(.white))
+                Image("omniplay_badge")
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 18, height: 18)
+                    .clipShape(Circle())
+                    .overlay(Circle().stroke(Color.red.opacity(0.6), lineWidth: 0.8))
                 HStack(spacing: 0) {
                     Text("Omni").font(.caption2.bold()).foregroundStyle(.white)
                     Text("Play").font(.caption2.bold()).foregroundStyle(.red)
@@ -792,9 +794,17 @@ struct HomeView: View {
         }
     }
 
+    private func isKidsSafe(_ g: GroupedItem) -> Bool {
+        let n = g.displayTitle.lowercased()
+        if g.kind == "live" {
+            return n.contains("kid") || n.contains("cartoon") || n.contains("gloob") || n.contains("disney") || n.contains("nick") || n.contains("discovery kids") || n.contains("infantil") || n.contains("desenho")
+        }
+        return n.contains("kid") || n.contains("infantil") || n.contains("desenho") || n.contains("anim") || n.contains("mario") || n.contains("divertida") || n.contains("toy") || n.contains("disney") || n.contains("pixar") || n.contains("frozen") || n.contains("minions") || n.contains("moana") || n.contains("peppa") || n.contains("patrulha") || n.contains("bob esponja")
+    }
+
     private var currentRow1Items: [GroupedItem] {
         let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let base: [GroupedItem]
+        var base: [GroupedItem]
         switch currentTab {
         case "vod": base = cachedVodGroups
         case "series": base = cachedSeriesGroups
@@ -811,13 +821,14 @@ struct HomeView: View {
             }
         default: base = cachedLiveGroups
         }
+        if isKids { base = base.filter { isKidsSafe($0) } }
         if q.isEmpty { return base }
         return base.filter { $0.displayTitle.localizedCaseInsensitiveContains(q) }
     }
 
     private var currentRow2Items: [GroupedItem] {
         let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let base: [GroupedItem]
+        var base: [GroupedItem]
         switch currentTab {
         case "continue": base = []
         case "favorites":
@@ -827,8 +838,9 @@ struct HomeView: View {
             }
         case "vod": base = Array(cachedVodGroups.dropFirst(25))
         case "series": base = Array(cachedSeriesGroups.dropFirst(25))
-        default: base = Array(cachedVodGroups.prefix(20)) + Array(cachedSeriesGroups.prefix(15))
+        default: base = Array(cachedVodGroups.prefix(40)) + Array(cachedSeriesGroups.prefix(20))
         }
+        if isKids { base = base.filter { isKidsSafe($0) } }
         if q.isEmpty { return base }
         return base.filter { $0.displayTitle.localizedCaseInsensitiveContains(q) }
     }
@@ -1021,11 +1033,15 @@ struct HomeView: View {
     private func applyPreviewSampleData(screen: String) {
         isLoadingCatalog = false
         let sampleLive = [
-            ("GLOBO", "16", 321), ("ESPN", "42", 83), ("HBO", "110", 152),
-            ("PREMIERE", "50", 81), ("SPORTV", "39", 18), ("TELECINE", "120", 24)
+            ("GLOBO", "16", 321, "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/Rede_Globo_logo.svg/320px-Rede_Globo_logo.svg.png"),
+            ("ESPN", "42", 83, "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2f/ESPN_wordmark.svg/320px-ESPN_wordmark.svg.png"),
+            ("HBO", "110", 152, "https://upload.wikimedia.org/wikipedia/commons/thumb/d/de/HBO_logo.svg/320px-HBO_logo.svg.png"),
+            ("PREMIERE", "50", 81, "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5b/Premiere_FC_logo_2018.svg/320px-Premiere_FC_logo_2018.svg.png"),
+            ("CARTOON NETWORK", "90", 6, "https://upload.wikimedia.org/wikipedia/commons/thumb/8/80/Cartoon_Network_2010_logo.svg/320px-Cartoon_Network_2010_logo.svg.png"),
+            ("DISNEY CHANNEL", "92", 4, "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d2/2019_Disney_Channel_logo.svg/320px-2019_Disney_Channel_logo.svg.png")
         ].enumerated().map { idx, tuple in
             let vars = (0..<min(tuple.2, 5)).map { vi in
-                StreamItem(id: "l\(idx)_\(vi)", name: "\(tuple.0) #\(vi + 1)", categoryId: "1", ext: "m3u8", iconUrl: "", kind: "live", num: tuple.1)
+                StreamItem(id: "l\(idx)_\(vi)", name: "\(tuple.0) #\(vi + 1)", categoryId: "1", ext: "m3u8", iconUrl: tuple.3, kind: "live", num: tuple.1)
             }
             return GroupedItem(
                 displayTitle: tuple.0,
@@ -1035,13 +1051,17 @@ struct HomeView: View {
             )
         }
         let sampleVod = [
-            "Homem-Aranha: Um Novo Dia (2026)", "Venom: Tempo de Carnificina", "Divertida Mente 2",
-            "Vingadores: Ultimato 4K", "John Wick 4", "Super Mario Bros"
-        ].enumerated().map { idx, title in
+            ("Homem-Aranha: Sem Volta Para Casa", "https://image.tmdb.org/t/p/w342/fVzXp3NwovUlLe7fvoRynCmBPNc.jpg"),
+            ("Venom: Tempo de Carnificina", "https://image.tmdb.org/t/p/w342/h5UzYZquxsO0k2rY62R9hC9x4vC.jpg"),
+            ("Divertida Mente 2", "https://image.tmdb.org/t/p/w342/vpnVM9B6NMmQpWeZvzLvDESb2QY.jpg"),
+            ("Vingadores: Ultimato 4K", "https://image.tmdb.org/t/p/w342/q6725aR8Zs4IwGMXzZT8aC8lh41.jpg"),
+            ("Super Mario Bros", "https://image.tmdb.org/t/p/w342/qNBAXBIQlnOThrVvA6mA2B5ggV6.jpg"),
+            ("Toy Story 4", "https://image.tmdb.org/t/p/w342/w9kR8qbmQ01HwnvK4alvnQ2ca0L.jpg")
+        ].enumerated().map { idx, pair in
             GroupedItem(
-                displayTitle: title,
-                primary: StreamItem(id: "v\(idx)", name: title, categoryId: "2", ext: "mp4", iconUrl: "", kind: "vod", num: ""),
-                variants: [StreamItem(id: "v\(idx)", name: title, categoryId: "2", ext: "mp4", iconUrl: "", kind: "vod", num: "")],
+                displayTitle: pair.0,
+                primary: StreamItem(id: "v\(idx)", name: pair.0, categoryId: "2", ext: "mp4", iconUrl: pair.1, kind: "vod", num: ""),
+                variants: [StreamItem(id: "v\(idx)", name: pair.0, categoryId: "2", ext: "mp4", iconUrl: pair.1, kind: "vod", num: "")],
                 kind: "vod"
             )
         }

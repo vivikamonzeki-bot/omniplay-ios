@@ -46,7 +46,7 @@ workflows:
           for SCR in login home games vod kids; do
             xcrun simctl terminate "$SIM_UDID" com.omniplay.tv.ios || true
             xcrun simctl launch "$SIM_UDID" com.omniplay.tv.ios -previewScreen "$SCR"
-            sleep 5
+            sleep 8
             xcrun simctl io "$SIM_UDID" screenshot "preview_${SCR}.png"
           done
     artifacts:
