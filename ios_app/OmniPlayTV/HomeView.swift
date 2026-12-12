@@ -1039,7 +1039,7 @@ struct HomeView: View {
             ("CARTOON NETWORK", "90", 6, "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/brazil/cartoon-network-br.png"),
             ("DISNEY CHANNEL", "92", 4, "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/brazil/disney-channel-br.png")
         ].enumerated().map { idx, tuple in
-            let vars = (0..<min(tuple.2, 5)).map { vi in
+            let vars = (0..<tuple.2).map { vi in
                 StreamItem(id: "l\(idx)_\(vi)", name: "\(tuple.0) #\(vi + 1)", categoryId: "1", ext: "m3u8", iconUrl: tuple.3, kind: "live", num: tuple.1)
             }
             return GroupedItem(
@@ -1064,20 +1064,39 @@ struct HomeView: View {
                 kind: "vod"
             )
         }
+        liveItems = sampleLive.flatMap { $0.variants }
+        vodItems = sampleVod.map { $0.primary }
+        seriesItems = sampleVod.map { $0.primary }
         cachedLiveGroups = sampleLive
         cachedVodGroups = sampleVod
         cachedSeriesGroups = sampleVod
+        profiles = [
+            CloudProfile(id: 1, name: "Principal", avatar: "joca", isKids: false, isDefault: true),
+            CloudProfile(id: 2, name: "Kids", avatar: "joca", isKids: true, isDefault: false)
+        ]
+        notices = [
+            NoticeItem(id: 1, title: "Bem-vindo ao OmniPlay TV", message: "Catálogo 4K atualizado diariamente no iPhone e TV Box.", type: "info", createdAt: "12/12/2026")
+        ]
         gamesMatches = [
-            GameMatchItem(id: "g1", league: "Campeonato Português", leagueLogo: "https://a.espncdn.com/i/leaguelogos/soccer/500/14.png", teamHome: "Estoril", homeLogo: "", teamAway: "Santa Clara", awayLogo: "", scoreHome: "1", scoreAway: "0", status: "live", statusLabel: "Ao vivo • 83'", timeLabel: "12/12 12:30", channelHint: "ESPN"),
-            GameMatchItem(id: "g2", league: "Ligue 1", leagueLogo: "https://a.espncdn.com/i/leaguelogos/soccer/500/9.png", teamHome: "Paris Saint-Germain", homeLogo: "", teamAway: "Paris FC", awayLogo: "", scoreHome: "2", scoreAway: "0", status: "live", statusLabel: "Ao vivo • 45'+4'", timeLabel: "12/12 13:15", channelHint: "CazéTV"),
-            GameMatchItem(id: "g3", league: "Premier League", leagueLogo: "https://a.espncdn.com/i/leaguelogos/soccer/500/23.png", teamHome: "Manchester City", homeLogo: "", teamAway: "Chelsea", awayLogo: "", scoreHome: "0", scoreAway: "0", status: "pre", statusLabel: "Em breve", timeLabel: "12/12 14:30", channelHint: "ESPN")
+            GameMatchItem(id: "g1", league: "Campeonato Português", leagueLogo: "https://a.espncdn.com/i/leaguelogos/soccer/500/14.png", teamHome: "Estoril", homeLogo: "https://a.espncdn.com/i/teamlogos/soccer/500/3749.png", teamAway: "Santa Clara", awayLogo: "https://a.espncdn.com/i/teamlogos/soccer/500/17609.png", scoreHome: "1", scoreAway: "0", status: "live", statusLabel: "Ao vivo • 83'", timeLabel: "12/12 12:30", channelHint: "ESPN"),
+            GameMatchItem(id: "g2", league: "Ligue 1", leagueLogo: "https://a.espncdn.com/i/leaguelogos/soccer/500/9.png", teamHome: "Paris Saint-Germain", homeLogo: "https://a.espncdn.com/i/teamlogos/soccer/500/160.png", teamAway: "Paris FC", awayLogo: "https://a.espncdn.com/i/teamlogos/soccer/500/6711.png", scoreHome: "2", scoreAway: "0", status: "live", statusLabel: "Ao vivo • 45'+4'", timeLabel: "12/12 13:15", channelHint: "CazéTV"),
+            GameMatchItem(id: "g3", league: "Premier League", leagueLogo: "https://a.espncdn.com/i/leaguelogos/soccer/500/23.png", teamHome: "Manchester City", homeLogo: "https://a.espncdn.com/i/teamlogos/soccer/500/382.png", teamAway: "Chelsea", awayLogo: "https://a.espncdn.com/i/teamlogos/soccer/500/363.png", scoreHome: "0", scoreAway: "0", status: "pre", statusLabel: "Em breve", timeLabel: "12/12 14:30", channelHint: "ESPN")
         ]
         if screen == "games" {
             currentTab = "games"
         } else if screen == "vod" {
             currentTab = "vod"
+        } else if screen == "series" {
+            currentTab = "series"
         } else {
             currentTab = "live"
+        }
+        if screen == "settings" {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { showSettingsSheet = true }
+        } else if screen == "profiles" {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { showProfilesSheet = true }
+        } else if screen == "notices" {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { showNoticesSheet = true }
         }
     }
 }

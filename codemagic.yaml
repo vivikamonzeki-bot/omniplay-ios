@@ -43,10 +43,10 @@ workflows:
             CODE_SIGNING_ALLOWED=NO \
             build
           xcrun simctl install "$SIM_UDID" build-sim/Build/Products/Release-iphonesimulator/OmniPlayTV.app
-          for SCR in login home games vod kids; do
+          for SCR in login home games vod series kids settings profiles notices player; do
             xcrun simctl terminate "$SIM_UDID" com.omniplay.tv.ios || true
             xcrun simctl launch "$SIM_UDID" com.omniplay.tv.ios -previewScreen "$SCR"
-            sleep 8
+            sleep 10
             xcrun simctl io "$SIM_UDID" screenshot "preview_${SCR}.png"
           done
     artifacts:
